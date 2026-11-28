@@ -99,3 +99,11 @@ its own.
 - Everything about RAG (ingest, retrieval, calibration, spoiler control).
 - Everything about Discord (bots, voice, bridge, panels, commands).
 - A WIP rule of any kind (limits on open gates, open tasks or parallel work, overrides).
+- Hooks of any kind — git hooks (the pre-commit hook, `core.hooksPath`) and Claude hooks. The check
+  command and its stamp still carry over; without a hook, `--fresh` is called by hand before a
+  commit. Step 3.6's hook bullet is skipped, and step 3.7's three hook probes are replaced by the
+  stamp's own test in the target. (2026-11-28, mememania: "ich will keine hooks")
+- The start handshake as an "always" step (read the State header and say where we are before any
+  task). Carry the wrap-up as the core of the ritual — that is where the docs are brought up to
+  date; at the start, read only what the task needs, nothing for a plain question.
+  (2026-11-29, mememania)
