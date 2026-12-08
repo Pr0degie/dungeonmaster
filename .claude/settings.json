@@ -3,7 +3,9 @@
     "allow": [
       "Bash(uv run --with pytest python -m pytest:*)",
       "Bash(uv run dm-check)",
+      "Bash(uv run dm-check --full)",
       "Bash(uv run dm-check --fresh)",
+      "Bash(uv run dm-check --fresh --full)",
       "Bash(uv run dm-eval)",
       "Bash(uv run dm-eval *)",
       "Bash(uv run --with ruff ruff check --select F dmbot tests)",

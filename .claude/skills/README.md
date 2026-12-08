@@ -29,12 +29,13 @@ all of them); the full body loads only when the skill is actually used.
 | **adopt-workflow** | `/adopt-workflow <target folder> <stack>` | Carry this repo's working method into a new project: read the current CLAUDE.md, skills, hook, `progress.md` and the ADR/lessons/decision-log structure → split into general / project-specific / stack-dependent → **stop for OK** → scaffold the target with a check command + stamp hook for the stack → three hook probes. Keeps an exclusion list (golden rules, live gates/Beipackzettel, dice, RAG, Discord, any WIP rule, hooks, the always-on start handshake) that grows from Tobi's feedback after the move. |
 | **to-prd** | `/to-prd` | Synthesize a grilled-out plan into a PRD written to `docs/plans/<slug>.md` (no interview — companion to `/grill-me`). Explores code + architecture.md + ADRs, sketches test seams at the engine boundary, writes Problem/Solution/User-Stories/Impl-/Testing-Decisions/Scope, points `progress.md`'s next step at it. Adapted from Matt Pocock. |
 
-## Related: the check command and the commit hook (not skills)
+## Related: the check command and the push hook (not skills)
 
-`uv run dm-check` runs ruff (F) + the test suite + `dm-eval` with one verdict and, on green,
-stamps the checked tree of `dmbot/`, `tests/`, `data/systems/` in `.dm-check.stamp`. The git
-`tools/hooks/pre-commit` runs only when those paths are in the commit and skips the re-run while
-the stamp matches the working tree (`docs/conventions.md`). No `Stop` hook (dropped 2026-10-31).
+`uv run dm-check` runs ruff (F) + the test suite with one verdict (quick tier); `--full` adds
+`dm-eval`. On green it stamps the checked tree of `dmbot/`, `tests/`, `data/systems/` and the
+tier in `.dm-check.stamp`. The git `tools/hooks/pre-push` runs only when those paths are in the
+push and skips the re-run while a full stamp matches the working tree (`docs/conventions.md`).
+Nothing runs at commit time. No `Stop` hook (dropped 2026-10-31).
 
 ## Related: subagents (`.claude/agents/`)
 

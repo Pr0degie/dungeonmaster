@@ -38,7 +38,7 @@ in code that already exists.
    A test that was never red proves nothing.
 3. **GREEN — minimal implementation.** Write the smallest change to `engine.py` (or the target
    module) that makes the test pass. Read the profile block as data; keep the function pure.
-4. **Confirm green.** Re-run the file, then `uv run dm-check` (ruff F + full suite + dm-eval)
+4. **Confirm green.** Re-run the file, then `uv run dm-check` (ruff F + full suite)
    so the change didn't break a sibling.
 5. **REFACTOR.** Only once green: dedupe, rename, extract helpers. Tests stay untouched and
    must stay green throughout.
@@ -47,7 +47,7 @@ in code that already exists.
 ## Guardrails (the whole point)
 
 - **Never edit a test to make it pass.** If a test is wrong, say so explicitly and fix it as a
-  deliberate, separate step — never silently to chase green. The pre-commit gate
+  deliberate, separate step — never silently to chase green. The pre-push gate
   already runs the suite; a test quietly relaxed is the failure mode they can't catch.
 - **No green before red** — for the test-first cases. If you can't show the test failing first,
   the test isn't pinning the behaviour — fix the test, not the implementation. For a trivial

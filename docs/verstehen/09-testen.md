@@ -33,16 +33,18 @@ Zwei Begriffe dazu:
 
 ```mermaid
 flowchart LR
-    subgraph dmcheck["uv run dm-check"]
-        R["ruff<br/>Fehlerklasse F:<br/>unbenutzte Importe,<br/>undefinierte Namen"]
-        P["pytest<br/>die Test-Suite"]
+    subgraph dmcheck["uv run dm-check --full"]
+        subgraph quick["uv run dm-check (schnell)"]
+            R["ruff<br/>Fehlerklasse F:<br/>unbenutzte Importe,<br/>undefinierte Namen"]
+            P["pytest<br/>die Test-Suite"]
+        end
         E["dm-eval<br/>Golden Transcripts"]
     end
     R --> V{"alle grün?"}
     P --> V
     E --> V
-    V -- ja --> S["Stempel schreiben<br/>.dm-check.stamp"]
-    S --> H["pre-commit-Hook<br/>lässt den Commit durch"]
+    V -- ja --> S["Stempel schreiben<br/>.dm-check.stamp<br/>mit Stufe quick/full"]
+    S -- "Stufe full" --> H["pre-push-Hook<br/>lässt den Push durch"]
 ```
 
 ### 1 · Die Test-Suite
@@ -150,13 +152,16 @@ das nur durch einen Spielabend herausfinden können.
 
 ### 4 · `dm-check`: ein Urteil
 
-`dmbot/tools/dm_check.py`, Aufruf `uv run dm-check`. Führt ruff, die Test-Suite und `dm-eval`
-nacheinander aus und gibt ein Gesamturteil.
+`dmbot/tools/dm_check.py`, in zwei Stufen. `uv run dm-check` ist die schnelle Stufe: ruff und
+die Test-Suite. `uv run dm-check --full` ist die volle Stufe und hängt `dm-eval` an. Beide geben
+ein Gesamturteil. Im Arbeitsalltag läuft die schnelle, die volle vor dem Push oder auf Zuruf.
 
 Der Kniff ist der **Stempel**. Bei Grün schreibt `dm-check` einen Fingerabdruck von `dmbot/`,
-`tests/` und `data/systems/` in `.dm-check.stamp`. Der pre-commit-Hook (`tools/hooks/pre-commit`)
-fragt mit `dm-check --fresh`, ob der Stempel noch zum Arbeitsverzeichnis passt. Wenn ja,
-läuft beim Commit nichts noch einmal. Wenn nein, läuft `dm-check`.
+`tests/` und `data/systems/` in `.dm-check.stamp`, zusammen mit der Stufe, die grün war. Beim
+Commit läuft nichts. Der pre-push-Hook (`tools/hooks/pre-push`) fragt mit
+`dm-check --fresh --full`, ob ein voller Stempel noch zum Arbeitsverzeichnis passt. Wenn ja,
+läuft beim Push nichts noch einmal. Wenn nein, läuft `dm-check --full`. Ein Stempel der
+schnellen Stufe reicht dem Hook nicht.
 
 Der Fingerabdruck ist der Git-Baum-Hash dieser drei Ordner. Jede Änderung, Löschung oder neue
 Datei ändert ihn. Drei Regeln verhindern, dass ein veralteter Stempel durchrutscht:
@@ -167,7 +172,8 @@ Datei ändert ihn. Drei Regeln verhindern, dass ein veralteter Stempel durchruts
 - Ein fehlender oder unlesbarer Stempel zählt als „nicht frisch“.
 
 Für Claude Code gilt laut `CLAUDE.md`: Eine Fertig-Meldung stützt sich auf ein
-`dm-check`-Ergebnis aus derselben Sitzung. Alles, was nicht am Tisch erprobt ist, wird als
+`dm-check`-Ergebnis (schnelle Stufe) aus derselben Sitzung; die volle Stufe startet Claude Code
+nur, wenn Tobi es sagt. Alles, was nicht am Tisch erprobt ist, wird als
 „live-unverified“ markiert.
 
 ## Was nur der Tisch zeigt
@@ -195,8 +201,8 @@ Automatische Tests decken die Maschinerie ab. Für den Rest gibt es eigene Hilfe
    Was hat sich wahrscheinlich geändert?
 3. Du hast die Marker-Grammatik absichtlich erweitert, `dm-eval` wird rot. Wie gehst du vor?
 4. Warum läuft in `make_runtime` der echte `__init__` und kein vereinfachter Nachbau?
-5. Du committest zweimal hintereinander, ohne zwischendurch Code zu ändern. Warum läuft
-   `dm-check` beim zweiten Mal nicht?
+5. Du pushst zweimal hintereinander, ohne zwischendurch Code zu ändern. Warum läuft
+   `dm-check --full` beim zweiten Mal nicht?
 6. Du willst wissen, ob eine kürzere Persona die Antworten wirklich kürzer macht. Welches
    Werkzeug, und warum nicht `dm-eval`?
 

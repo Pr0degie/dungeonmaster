@@ -113,8 +113,9 @@ lists the runs, `--path N` prints one's folder, `--pin N [--name …]` keeps it 
 ## Tests
 
 ```bash
-uv run dm-check                          # ruff (F) + test suite + dm-eval, one verdict
-git config core.hooksPath tools/hooks    # once per clone: the pre-commit hook (skips while the dm-check stamp matches)
+uv run dm-check                          # quick tier: ruff (F) + test suite, one verdict
+uv run dm-check --full                   # full tier: quick + dm-eval (what the pre-push hook runs)
+git config core.hooksPath tools/hooks    # once per clone: the pre-push hook (skips while a full dm-check stamp matches)
 ```
 
 Voice/VAD/STT/TTS/full-loop are verified manually per phase gate (see `progress.md`); real-time

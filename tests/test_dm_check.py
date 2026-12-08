@@ -1,4 +1,4 @@
-"""dm-check stamp: the guarantees the pre-commit hook relies on (dmbot/tools/dm_check.py).
+"""dm-check stamp: the guarantees the pre-push hook relies on (dmbot/tools/dm_check.py).
 
 Every test builds a throwaway git repo, so the real working tree and index are never touched.
 """
@@ -70,3 +70,41 @@ def test_missing_or_unreadable_stamp_is_not_fresh(repo):
     assert not dm_check.is_fresh(repo)
     (repo / dm_check.STAMP_NAME).write_text("{not json", encoding="utf-8")
     assert not dm_check.is_fresh(repo)
+
+
+def test_quick_stamp_does_not_satisfy_the_full_tier(repo):
+    _green(repo)  # quick tier
+    assert not dm_check.is_fresh(repo, tier=dm_check.FULL)
+
+    assert dm_check.run_checks(repo, checks=(("ok", PASS),), tier=dm_check.FULL) == 0
+    assert dm_check.is_fresh(repo, tier=dm_check.FULL)
+    assert dm_check.is_fresh(repo)  # a full stamp also counts as quick-fresh
+
+
+def test_quick_run_keeps_a_full_stamp_only_for_the_same_tree(repo):
+    assert dm_check.run_checks(repo, checks=(("ok", PASS),), tier=dm_check.FULL) == 0
+    _green(repo)  # quick run, tree unchanged
+    assert dm_check.is_fresh(repo, tier=dm_check.FULL)
+
+    (repo / "dmbot" / "a.py").write_text("x = 3\n", encoding="utf-8")
+    _green(repo)  # quick run on a changed tree
+    assert not dm_check.is_fresh(repo, tier=dm_check.FULL)
+
+
+def test_red_quick_run_drops_a_full_stamp(repo):
+    assert dm_check.run_checks(repo, checks=(("ok", PASS),), tier=dm_check.FULL) == 0
+    assert dm_check.run_checks(repo, checks=(("bad", FAIL),)) == 1
+    assert not dm_check.is_fresh(repo)
+
+
+def test_stamp_of_an_older_version_is_not_fresh(repo):
+    _green(repo)
+    stamp = repo / dm_check.STAMP_NAME
+    stamp.write_text(stamp.read_text(encoding="utf-8").replace('"version": 2', '"version": 1'),
+                     encoding="utf-8")
+    assert not dm_check.is_fresh(repo)
+
+
+def test_tiers_select_their_checks():
+    assert [label for label, _ in dm_check.QUICK_CHECKS] == ["ruff (F)", "pytest"]
+    assert [label for label, _ in dm_check.FULL_CHECKS] == ["ruff (F)", "pytest", "dm-eval"]

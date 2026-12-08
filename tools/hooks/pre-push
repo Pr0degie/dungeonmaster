@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# git pre-push hook — gate pushes that carry code, tests or profiles with `uv run dm-check --full`
+# (ruff F + test suite + dm-eval, dmbot/tools/dm_check.py). BLOCKING: a red check aborts the push.
+# Bypass a deliberate push with `git push --no-verify`.
+#
+# Nothing runs at commit time: commits are free, the full check runs once before the work leaves
+# the machine. While working, `uv run dm-check` (quick tier: ruff + suite, no dm-eval) is the
+# everyday verdict.
+#
+# Installed via `git config core.hooksPath tools/hooks` (this tracked script IS the hook — no copy
+# in .git/hooks that could drift). On a fresh clone run that one command once. Runs under Git for
+# Windows' bash.
+#
+# 1. Scope guard: only when the commits being pushed touch dmbot/ tests/ data/systems/ — a
+#    docs-only push passes straight through. A new remote branch, or a remote tip this clone does
+#    not have, cannot be compared and counts as "touched". Deleting a remote branch never runs.
+# 2. Stamp: a green `dm-check --full` remembers the git tree hash of those three paths in
+#    .dm-check.stamp (git-ignored) with tier "full". If it still matches the WORKING TREE
+#    (`dm-check --fresh --full`), the push passes without re-running anything. A quick-tier stamp
+#    does not count; any edit, deletion or new untracked file under the three paths changes the
+#    hash; a red run leaves no stamp; a missing or unreadable stamp means "run".
+# 3. Otherwise: `dm-check --full` against the working tree (not the pushed commits — keep the
+#    tree clean at push time, or use --no-verify).
+set -uo pipefail
+
+touched=0
+while read -r _local_ref local_oid _remote_ref remote_oid; do
+  [ -z "${local_oid:-}" ] && continue
+  case "$local_oid" in *[!0]*) ;; *) continue ;; esac            # all zeros: branch deletion
+  case "${remote_oid:-}" in
+    *[!0]*)
+      if changed="$(git diff --name-only "$remote_oid" "$local_oid" -- dmbot tests data/systems 2>/dev/null)"; then
+        [ -n "$changed" ] && touched=1
+      else
+        touched=1                                               # remote tip unknown locally
+      fi
+      ;;
+    *) touched=1 ;;                                             # new remote branch
+  esac
+done
+
+[ "$touched" -eq 0 ] && exit 0
+
+if uv run --quiet python -m dmbot.tools.dm_check --fresh --full </dev/null >/dev/null 2>&1; then
+  echo "[pre-push] full dm-check stamp matches the working tree -> no re-run."
+  exit 0
+fi
+
+echo "[pre-push] code/tests/profiles in the push, no matching full dm-check stamp -> uv run dm-check --full (bypass: git push --no-verify) ..."
+if ! uv run dm-check --full </dev/null; then
+  echo "[pre-push] push aborted (bypass once with: git push --no-verify)." >&2
+  exit 1
+fi
+echo "[pre-push] green."
+exit 0

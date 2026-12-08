@@ -166,8 +166,9 @@ deterministischen Entscheidungen — Turn-Komposition, Sanitizer-Antwort, gepars
 Roll-Router-Verdikt, Szenen-/Flag-/Uhr-/Zeit-Verdikte (ADR 043/047/048). **Regression,
 nicht Qualität.** Exit 0 grün / 1 Abweichung / 2 unbrauchbares Transcript.
 
-- **Wann laufen lassen:** läuft in `uv run dm-check` mit (also auch im pre-commit-Hook, wenn
-  Code/Tests/Profile im Commit sind). Die Suite prüft Einheiten, `dm-eval` die aufgezeichnete
+- **Wann laufen lassen:** läuft nur in der vollen Stufe `uv run dm-check --full` mit, also im
+  pre-push-Hook (wenn Code/Tests/Profile im Push sind) oder wenn Tobi es sagt — nicht im schnellen
+  `uv run dm-check` und nicht beim Commit. Die Suite prüft Einheiten, `dm-eval` die aufgezeichnete
   End-to-End-Kette. Einzeln (`uv run dm-eval <datei>`) nur beim Ziehen eines neuen Goldens.
 - **Gewollte Verhaltensänderung:** `dm-eval` schlägt an → Diff lesen, prüfen, dass nur die
   beabsichtigte Kategorie abweicht, dann Goldens **neu erzeugen** (synthetisch:
@@ -180,20 +181,28 @@ nicht Qualität.** Exit 0 grün / 1 Abweichung / 2 unbrauchbares Transcript.
 
 Zwei Ebenen, bewusst getrennt — die billige läuft von selbst, die teure nach Urteil.
 
-**Ein Prüfbefehl: `uv run dm-check`** (`dmbot/tools/dm_check.py`) führt **`ruff --select F`**
-(pyflakes: ungenutzte Importe/Namen, undefinierte Namen — fängt den Dead-Import-Cruft, den eine
-Auslagerung hinterlässt), **die Test-Suite** und **`dm-eval`** aus und meldet ein Gesamtergebnis
+**Ein Prüfbefehl, zwei Stufen** (`dmbot/tools/dm_check.py`, D158). **Schnell — `uv run dm-check`:**
+**`ruff --select F`** (pyflakes: ungenutzte Importe/Namen, undefinierte Namen — fängt den
+Dead-Import-Cruft, den eine Auslagerung hinterlässt) und **die Test-Suite**; das ist die Prüfung
+im Arbeitsalltag und die Grundlage einer Fertig-Meldung. **Voll — `uv run dm-check --full`:**
+zusätzlich **`dm-eval`**; läuft vor dem Push (Hook) oder auf Tobis Zuruf, nie von selbst nach
+jedem Arbeitsschritt. Beide melden ein Gesamtergebnis
 (Fix für ruff: `uv run --with ruff ruff check --select F --fix dmbot tests`). _Zeilenlänge/Style
 (`E*`) bleibt bewusst aus — lange Doc-Zeilen sind Absicht, Re-Export-Shims tragen `# noqa: F401`._
 
-**Merkzettel + pre-commit-Hook** (`tools/hooks/pre-commit`, aktiv über
+**Merkzettel + pre-push-Hook** (`tools/hooks/pre-push`, aktiv über
 `git config core.hooksPath tools/hooks`): Ist `dm-check` grün, schreibt er den git-Tree-Hash von
 `dmbot/` `tests/` `data/systems/` im Arbeitsbaum (inkl. ungetrackter, nicht ignorierter Dateien)
-nach `.dm-check.stamp` (git-ignoriert). Der Hook läuft nur, wenn einer der drei Pfade im Commit
-ist; passt der Merkzettel zum Arbeitsbaum (`uv run dm-check --fresh`), geht der Commit sofort
-durch, sonst läuft `dm-check` und blockiert bei rot (`git commit --no-verify` umgeht ihn). Jede
+samt der Stufe (`quick`/`full`) nach `.dm-check.stamp` (git-ignoriert). Beim Commit läuft nichts.
+Der Hook läuft beim Push, und nur, wenn die gepushten Commits einen der drei Pfade anfassen (ein
+neuer Remote-Branch zählt als „angefasst“); passt ein **voller** Merkzettel zum Arbeitsbaum
+(`uv run dm-check --fresh --full`), geht der Push sofort durch, sonst läuft `dm-check --full` und
+blockiert bei rot (`git push --no-verify` umgeht ihn). Ein schneller Merkzettel reicht dem Hook
+nicht; ein schneller Lauf auf einem Baum, der schon voll grün war, behält die volle Stufe. Jede
 Änderung an den drei Pfaden ändert den Hash; ein roter oder abgebrochener Lauf löscht den
-Merkzettel vorher; fehlt er oder ist er unlesbar, läuft `dm-check`. Ein Stop-Hook ist seit
+Merkzettel vorher; fehlt er oder ist er unlesbar, läuft `dm-check --full`. Bis 2026-12-08 war es
+ein pre-commit-Hook mit `dm-eval` in jedem Lauf — auf Tobis Wunsch geteilt und auf den Push
+verschoben (Laufzeit, lief nach jedem Arbeitsschritt). Ein Stop-Hook ist seit
 2026-10-31 auf Tobis Wunsch aus (er ließ die Suite nach jeder Antwort laufen).
 
 **Manuell, gezielt — `/code-review`** ist abgerechnet + langsam, also **nicht vor jedem
@@ -221,7 +230,7 @@ bestätigt, alle in neuem Logik-/Test-Code, kein einziger in den byte-exakten Mo
 
 **Manuell, schreibend — `/simplify`** ist ein Sonderfall: es findet nicht nur, es **schreibt
 deinen Code um** (es *applied* die Cleanups). Darum **nie automatisch** und nur bewusst + mit
-Blick auf den Diff — das Sicherheitsnetz (`dm-check` im pre-commit-Hook) fängt danach ab,
+Blick auf den Diff — das Sicherheitsnetz (`dm-check`, voll im pre-push-Hook) fängt danach ab,
 ob der Umbau etwas gebrochen hat. Andere Auslöser als bei `/code-review`:
 - [ ] Gerade **fast-duplikaten** Code geschrieben (Copy-Paste über Branches/Dateien) oder die
   **dritte** Instanz eines Musters (rule of three → extrahieren).
@@ -315,7 +324,7 @@ dmbot/          the DM bot
   memory/       JSON state (state.py = WorldState; records.py = the records it holds — Combatant, Clock, Fact, Quest, …; state_text.py = its German prompt/panel renderings; both re-exported by state, ADR 034) + recaps + gametime.py (pure in-game-time helpers, ADR 048) + chekhov.py (loose-thread list, ADR 050)
   rules/        engine.py (generic) + combat.py (attack/Warp resolution, ADR 037) + scene_flow.py (exit resolution, flag gate, scene undo — ADR 057) + profile loader (+ tests)  ← deterministic core
   discord_ui/   buttons, turn-order view + panel.py (the player panel: scene, mission, time, what is still open) + undo.py (take back an automatic scene change, ADR 057)
-  tools/        dev CLIs via [project.scripts]: sync_check (`uv run dm-sync`, D89/D90) + eval_replay (`uv run dm-eval`, golden-transcript regression replay, ADR 046 — goldens in tests/golden/) + dm_check (`uv run dm-check`, ruff F + suite + dm-eval, stamp for the pre-commit hook); text_replay (`python -m dmbot.tools.text_replay dry|run|show`, six turns of the 2026-11-14 evening through the narration model with a persona variant — measures turn and sentence length before a persona change goes live; needs `logs/archive/pinned/2026-11-14_d1/debug.log`); logruns (`python -m dmbot.tools.logruns [--path N | --pin N]`, the archived runs)
+  tools/        dev CLIs via [project.scripts]: sync_check (`uv run dm-sync`, D89/D90) + eval_replay (`uv run dm-eval`, golden-transcript regression replay, ADR 046 — goldens in tests/golden/) + dm_check (`uv run dm-check`, ruff F + suite; `--full` adds dm-eval; stamp for the pre-push hook); text_replay (`python -m dmbot.tools.text_replay dry|run|show`, six turns of the 2026-11-14 evening through the narration model with a persona variant — measures turn and sentence length before a persona change goes live; needs `logs/archive/pinned/2026-11-14_d1/debug.log`); logruns (`python -m dmbot.tools.logruns [--path N | --pin N]`, the archived runs)
   orchestrator.py   the DM brain (history + buffer → LLM)
   brain/        DMBrain's per-channel and per-turn records (channel.py: ChannelSession, TurnAnswer, …; re-exported by orchestrator, ADR 034) and its method groups as mixins, one module per concern (ADR 065): pending, opening, side_calls (classifiers, recap, rules answer), generation (one answer through the guards)
   bridge.py     HTTP client to Bot A's /speak

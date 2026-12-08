@@ -135,7 +135,7 @@ is named as missing, never estimated.
 2. **Fix deterministically.** Prefer a code guard over a prompt nudge. Prompt-only is allowed
    only when the failure is genuinely stylistic — and then note that a code guard is the
    fallback if the model doesn't adhere.
-3. **Run `uv run dm-check`** (ruff F + suite + dm-eval). Add fixed-seed tests for any new
+3. **Run `uv run dm-check`** (ruff F + suite). Add fixed-seed tests for any new
    deterministic logic.
 4. **Commit per round** with a scoped imperative message
    (e.g. `dmbot(memory): cumulative auto-recap so wrap-up can't drop the session start`).

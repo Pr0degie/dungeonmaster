@@ -23,7 +23,7 @@ older ADRs, single lessons, `docs/progress-archive.md` (history only).
 
 **While working:**
 - Label anything not live-verified as live-unverified; a done-claim rests on a tool result from
-  this session (the `uv run dm-check` verdict).
+  this session (the `uv run dm-check` verdict — the quick tier; see **Checks** below).
 - When Tobi describes a problem or thinks out loud, the deliverable is your assessment — report
   and stop. Pause only for destructive actions, real scope changes, a human-only live gate, or a
   design fork worth an ADR.
@@ -111,8 +111,10 @@ troubleshooting and style live in **`docs/conventions.md`** — read it when you
 - **Audio reality:** per-user PCM arrives 48 kHz **stereo** → resample to **16 kHz mono** before
   anything else, or you get a garbage transcript (not an error).
 - **Commit messages:** imperative, scoped — `dmbot(stt): resample to 16k mono`, `rules(im): success-level calculation`.
-- **Checks:** `uv run dm-check` = ruff (F) + test suite + `dm-eval`, one verdict; a green run
-  stamps the checked tree, so the pre-commit hook passes without a re-run until `dmbot/`,
-  `tests/` or `data/systems/` change. Single tests: `uv run --with pytest python -m pytest <file>`
+- **Checks:** `uv run dm-check` = ruff (F) + test suite, one verdict (quick tier, the everyday
+  check). `uv run dm-check --full` adds `dm-eval`. **Start the full tier or `dm-eval` only when
+  Tobi asks** — the pre-push hook runs it once before code leaves the machine and skips while a
+  green full stamp matches `dmbot/`, `tests/`, `data/systems/`. Nothing runs at commit time.
+  Single tests: `uv run --with pytest python -m pytest <file>`
   (pytest isn't in the venv). Python 3.12, uv (no direct `pip`; `uv add`).
 - **Two processes, two tokens** — both bots must join the voice channel; tokens in `.env`, **never commit them**.

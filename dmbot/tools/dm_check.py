@@ -1,11 +1,17 @@
-"""One check command: ruff (F), the test suite and dm-eval, with one overall verdict.
+"""One check command in two tiers, each with one overall verdict.
 
-    uv run dm-check            # run all three; on green, remember the checked tree
-    uv run dm-check --fresh    # exit 0 if the remembered tree matches the working tree (no checks)
+    uv run dm-check                 # quick tier: ruff (F) + the test suite
+    uv run dm-check --full          # full tier: quick + dm-eval (the golden-transcript replay)
+    uv run dm-check --fresh         # exit 0 if a green stamp of either tier matches the working tree
+    uv run dm-check --fresh --full  # exit 0 only if a green FULL stamp matches (no checks run)
+
+The quick tier is the everyday verdict while working. The full tier runs on request and before a
+push: the pre-push hook (``tools/hooks/pre-push``) skips its check when ``--fresh --full`` says a
+full stamp still matches, and runs ``dm-check --full`` otherwise. Nothing runs at commit time.
 
 On green, the fingerprint of ``dmbot/``, ``tests/`` and ``data/systems/`` is written to
-``.dm-check.stamp`` (git-ignored). The pre-commit hook (``tools/hooks/pre-commit``) skips its
-check when ``--fresh`` says the stamp still matches.
+``.dm-check.stamp`` (git-ignored) together with the tier that was green. A quick run on a tree
+that already carries a green full stamp keeps the full tier.
 
 **The fingerprint** is the git tree hash of exactly those three paths as they stand in the working
 tree: ``git add -A`` into a throwaway index (``GIT_INDEX_FILE``), then ``git write-tree``. It is
@@ -16,7 +22,8 @@ passing:
 * the stamp is deleted *before* the checks start, so a red or interrupted run leaves none;
 * it is written only if the fingerprint after the checks equals the one before (no edit slipped
   in mid-run);
-* a missing, unreadable or foreign stamp counts as "not fresh" → the hook runs ``dm-check``.
+* a missing, unreadable or foreign stamp counts as "not fresh" → the hook runs ``dm-check --full``;
+* a quick stamp never satisfies ``--fresh --full``.
 
 Standard library only, so a broken ``dmbot`` import can't break the freshness probe itself.
 """
@@ -35,12 +42,15 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STAMP_NAME = ".dm-check.stamp"
 WATCHED = ("dmbot", "tests", "data/systems")
-STAMP_VERSION = 1
+STAMP_VERSION = 2  # 2: the stamp carries the tier that was green
+QUICK, FULL = "quick", "full"
 
 # (label, command) — ruff and pytest are not project dependencies, hence `uv run --with`.
-CHECKS: tuple[tuple[str, list[str]], ...] = (
+QUICK_CHECKS: tuple[tuple[str, list[str]], ...] = (
     ("ruff (F)", ["uv", "run", "--with", "ruff", "ruff", "check", "--select", "F", "dmbot", "tests"]),
     ("pytest", ["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "--tb=short"]),
+)
+FULL_CHECKS: tuple[tuple[str, list[str]], ...] = QUICK_CHECKS + (
     ("dm-eval", ["uv", "run", "dm-eval"]),
 )
 
@@ -79,24 +89,32 @@ def fingerprint(root: Path = REPO_ROOT, paths: tuple[str, ...] = WATCHED) -> str
                 pass
 
 
-def read_stamp(stamp: Path) -> str | None:
-    """The remembered tree hash, or None if the stamp is missing, unreadable or foreign."""
+def read_stamp(stamp: Path) -> tuple[str, str] | None:
+    """The remembered ``(tree hash, tier)``, or None if the stamp is missing, unreadable or
+    foreign (an older stamp version or an unknown tier included)."""
     try:
         data = json.loads(stamp.read_text(encoding="utf-8"))
         if data.get("version") != STAMP_VERSION:
             return None
-        tree = data.get("tree")
-        return tree if isinstance(tree, str) and tree else None
+        tree, tier = data.get("tree"), data.get("tier")
+        if not (isinstance(tree, str) and tree) or tier not in (QUICK, FULL):
+            return None
+        return tree, tier
     except (OSError, ValueError, AttributeError):
         return None
 
 
-def is_fresh(root: Path = REPO_ROOT) -> bool:
+def is_fresh(root: Path = REPO_ROOT, tier: str = QUICK) -> bool:
+    """True if a green stamp matches the working tree. ``tier=QUICK`` accepts a stamp of either
+    tier, ``tier=FULL`` only a full one."""
     remembered = read_stamp(root / STAMP_NAME)
     if remembered is None:
         return False
+    tree, stamped_tier = remembered
+    if tier == FULL and stamped_tier != FULL:
+        return False
     try:
-        return fingerprint(root) == remembered
+        return fingerprint(root) == tree
     except (RuntimeError, OSError):
         return False
 
@@ -108,8 +126,11 @@ def _drop_stamp(stamp: Path) -> None:
         pass
 
 
-def run_checks(root: Path = REPO_ROOT, checks=CHECKS) -> int:
+def run_checks(root: Path = REPO_ROOT, checks=None, tier: str = QUICK) -> int:
+    if checks is None:
+        checks = FULL_CHECKS if tier == FULL else QUICK_CHECKS
     stamp = root / STAMP_NAME
+    previous = read_stamp(stamp)
     _drop_stamp(stamp)  # a red or interrupted run must not leave a valid stamp behind
     before = fingerprint(root)
     results: list[tuple[str, bool, float]] = []
@@ -130,24 +151,30 @@ def run_checks(root: Path = REPO_ROOT, checks=CHECKS) -> int:
     if after != before:
         print("[dm-check] GREEN, but dmbot/ tests/ data/systems/ changed during the run - no stamp written.")
         return 1
+    if tier == QUICK and previous == (after, FULL):
+        tier = FULL  # this exact tree was already green in the full tier; a quick run keeps that
     stamp.write_text(json.dumps({
         "version": STAMP_VERSION,
         "tree": after,
+        "tier": tier,
         "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "paths": list(WATCHED),
     }) + "\n", encoding="utf-8")
-    print(f"[dm-check] GREEN - stamp {after[:12]} written to {STAMP_NAME}.")
+    print(f"[dm-check] GREEN ({tier}) - stamp {after[:12]} written to {STAMP_NAME}.")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dm-check", description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("--full", action="store_true",
+                        help="full tier: also run dm-eval; with --fresh, accept only a full stamp")
     parser.add_argument("--fresh", action="store_true",
                         help="only report whether the stamp matches the working tree (exit 0 = fresh)")
     args = parser.parse_args(argv)
+    tier = FULL if args.full else QUICK
     if args.fresh:
-        return 0 if is_fresh() else 1
-    return run_checks()
+        return 0 if is_fresh(tier=tier) else 1
+    return run_checks(tier=tier)
 
 
 if __name__ == "__main__":
