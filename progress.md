@@ -12,17 +12,18 @@ is on-demand._
   0–8 live-validiert. Phase 10b (Profil-Bootstrap) bleibt zurückgestellt.
 - **Project priority:** der isolierte Claude-Abend — nur das Modell ist die Variable. Plan:
   [claude-backend.md](docs/plans/claude-backend.md), Zielbild: [target-vision.md](docs/plans/target-vision.md).
-- **Newest round:** 23.12.: Repo-Audit, Befunde in [audit-2026-12-23.md](docs/audit-2026-12-23.md) („Last
-  session“). Davor, 27.11.: zweiter Claude-Lauf ausgewertet, fünf Befunde gebaut (D151–D155, ADR 067). Danach
+- **Newest round:** 23.12.: Repo-Audit, 41 von 46 Befunden behoben (D159–D162, [audit-2026-12-23.md](docs/audit-2026-12-23.md),
+  „Last session“). Davor, 27.11.: zweiter Claude-Lauf ausgewertet, fünf Befunde gebaut (D151–D155, ADR 067). Danach
   die drei größten Dateien zerlegt, nur verschoben ([Plan](docs/plans/split-state-dicecog-orchestrator.md),
   D156): `memory/state.py` 1457 → 868 Zeilen, `orchestrator.py` 1421 → 608 (Paket `dmbot/brain/`),
   `voice/dicecog.py` 1442 → 720 (`voice/npccog.py`, Paket `voice/dice/`). Einzige neue Logik: die Naht
   `DiceCog._prepare_throw`. „Last session“.
-- **Suite:** `uv run dm-check --full` grün am 08.12. (Stand D158, PC) — 1662 Tests, 4 xfail; ruff (F) sauber;
-  `dm-eval` ohne Abweichung. Damit sind D157 und D158 geprüft. Die Audit-Commits vom 23.12. (vier in `dmbot/`) sind nur mit
-  ruff + Suite geprüft (1674 grün, Cloud); `dm-eval` steht dafür aus. Seit D158: `uv run dm-check` = ruff + Suite,
+- **Suite:** `uv run dm-check --full` grün am 23.12. auf `0f39308` (PC, 1675 Tests, 4 xfail, `dm-eval` ohne
+  Abweichung), damit ist die erste Audit-Runde geprüft. Die zweite: `uv run dm-check` grün (1714 Tests, 4 xfail),
+  die volle Stufe läuft im Hook beim Push. Seit D158: `uv run dm-check` = ruff + Suite,
   `--full` (+ `dm-eval`) nur auf Zuruf; der Hook läuft beim Push und überspringt bei passendem vollem Stempel.
-- **Live-unverifiziert:** Audit 23.12.: Einmal-Knöpfe (B-03), Satzende beim Knopf-Loslassen (B-04). D157 (`rag=` in der `[latency]`-Zeile ansehen, vor allem beim ersten Zug nach einer
+- **Live-unverifiziert:** Audit 23.12.: Einmal-Knöpfe (B-03), Satzende beim Knopf-Loslassen (B-04), Fehlerzeile bei
+  totem LLM (B-05), 120-s-Grenze (B-06), abgelehnter `!join` (B-07, B-14), `!quest` (T-08). D157 (`rag=` in der `[latency]`-Zeile ansehen, vor allem beim ersten Zug nach einer
   Pause). D151–D155 (Prüfpunkte W7, F11, W8, W4 im Beipackzettel
   [phase-11-abend.md](docs/phase-11-abend.md), „Nächster Lauf“). Aus D140–D147 noch offen: F2 (nur die
   Hängeschleife belegt), F4, F6, F7, F9, F10, W2, W3, W6 (Schicksal nach Fehlschlag). Dazu D139 (Pause statt
@@ -47,24 +48,23 @@ _Ältere Current-focus-Blöcke: siehe [docs/progress-archive.md](docs/progress-a
 
 ## Last session
 
-**Repo-Audit (2026-12-23).** Am Tisch ändert sich nichts. Das ganze Repo wurde auf drei Dinge geprüft: Doku
-gegen Code, Fehler und Sicherheit, toter Code. Befunde mit Ort, Schwere und Status stehen in
-[audit-2026-12-23.md](docs/audit-2026-12-23.md): 46 Befunde, 16 behoben, 11 brauchen eine Entscheidung von
-Tobi, der Rest ist offen notiert. Gelaufen in einer Cloud-Sitzung ohne den Projekt-Stack: `uv run dm-check`
-startet dort nicht (Lock nur für Windows), stattdessen liefen ruff (F) und die Suite direkt (vorher 1661
-grün, nachher 1674; 1 übersprungen, 4 xfail). Nicht gelaufen: `dm-eval`, nichts am Tisch.
-- **`!lore` liest nur noch aus `data/lore/`** (B-01): das Thema wurde aus der Nachricht zu einem Pfad gebaut,
-  `!lore ../…` zeigte jede `.md`-Datei auf der Platte. Jetzt zählt nur die Dateiliste des Ordners. Zwei Tests.
-- **`!roll` hat eine Obergrenze** (B-02): höchstens 100 Würfel mit je höchstens 1.000.000 Seiten;
-  `!roll 999999999d6` hat vorher den ganzen Bot angehalten. Ein Test.
-- **Einmal-Knöpfe laufen einmal** (B-03): 🎲, Zielauswahl, Uhr-Tick, Zeit, Abhaken, Szenenwechsel und ↩
-  führten bei zwei schnellen Klicks ihre Aktion doppelt aus (zwei Würfe, Schaden zweimal). Sechs Tests.
-- **Das Satzende bleibt beim Loslassen des Mikro-Knopfs dran** (B-04): ein erzwungener Schnitt (Knopf, Pause,
-  `!leave`) hat pauschal rund 400 ms vom Ende abgeschnitten, auch wenn dort gesprochen wurde. Vier Tests.
-  Live-unverifiziert.
-- **Doku an den Code angeglichen:** `SETUP.md`/`README.md` nannten Ollama als Ersatz bei Claude-Ausfall (Standard
-  ist die Pause), Parteinamen und Standard-Party; `architecture.md` §6/§7 (Registrierung, Auto-Recap);
-  `.env.example` um vier Schalter ergänzt (`DM_SPEECH_*`, `DM_SESSION_MEMORY`); Kleineres in der Audit-Datei.
+**Repo-Audit (2026-12-23, D159–D162).** Das ganze Repo wurde auf drei Dinge geprüft: Doku gegen Code, Fehler
+und Sicherheit, toter Code. 46 Befunde mit Ort, Schwere, Status und Commit stehen in
+[audit-2026-12-23.md](docs/audit-2026-12-23.md). 41 sind behoben, D-21 wartet auf den nächsten Lauf, D-19 ist nur
+gemeldet, B-13, T-03 und T-05 bleiben auf Tobis Entscheidung, wie sie sind. Die erste Runde lief in der Cloud,
+die zweite am selben Tag auf dem PC: `uv run dm-check` grün (1714 Tests, 4 xfail). Am Tisch geprüft ist nichts.
+- **Neu am Tisch:** `!quest` zeigt die offenen Aufträge, `!quest erledigt <Titel>` schließt einen; höchstens 40
+  bleiben gespeichert (T-08, D162, ADR 058).
+- **Fällt das Sprachmodell vor dem ersten Wort aus**, erscheint die Fehlerzeile, und die Spielerzeilen bleiben für
+  den nächsten Zug liegen (B-05, D159, ADR 017). Ein Claude-Strom, der mitten im Satz hängt, endet nach 120 s
+  Stille (B-06, D160, ADR 061).
+- **`!join` lehnt ab** bei unlesbarer `state.json` (die Datei bleibt, B-07, D161, ADR 015) und solange eine Sitzung
+  auf einem anderen Server läuft (B-14).
+- **Erste Runde:** `!lore` liest nur noch aus `data/lore/` (B-01), `!roll` hat eine Obergrenze (B-02),
+  Einmal-Knöpfe laufen einmal (B-03), das Satzende bleibt beim Loslassen des Mikro-Knopfs dran (B-04).
+- **Unter der Haube:** Temp-WAVs, STT ohne Modell, Journal-Rotation, leere Zahlen in `.env`, Wurf-Animationen beim
+  Entladen (B-08 bis B-12, T-11); toter Code gelöscht (T-01, T-02). Ersatzprüfung für Cloud-Sitzungen in
+  `docs/conventions.md` (T-04).
 
 **`dm-check` in zwei Stufen, Hook beim Push (2026-12-08, D158).** `uv run dm-check` läuft jetzt ohne
 `dm-eval` (ruff + Suite), `uv run dm-check --full` mit. Der Merkzettel trägt die Stufe; `tools/hooks/pre-commit`
@@ -119,8 +119,8 @@ Plan mit Ergebnistabelle je Runde:
   NSC-Kommandos jetzt aus beiden Cogs) — an der roten Prüfung angehalten, von Tobi freigegeben. Was den Wurf
   und das Ergebnisbild zeichnet, bleibt in `dicecog.py`: die Tests ersetzen die Renderer auf dessen Namensraum.
   Sichtbar: `!help` führt die vier NSC-Kommandos unter `NpcCog`; die `🎲 Marker`-/`🎲 router`-, `🎯`- und
-  `🌀`-Zeilen tragen im `debug.log` jetzt `dmbot.voice.dice.*`. Altbefund aus dem Review, nicht behoben:
-  `cog_unload` bricht laufende Wurf-Animationen nicht ab. Ergebnistabelle im Plan.
+  `🌀`-Zeilen tragen im `debug.log` jetzt `dmbot.voice.dice.*`. Altbefund aus dem Review:
+  `cog_unload` brach laufende Wurf-Animationen nicht ab (behoben 23.12., T-11). Ergebnistabelle im Plan.
 - **Checkliste für den nächsten Lauf** (nur Doku): im [Beipackzettel](docs/phase-11-abend.md), „Nächster
   Lauf“, steht jetzt eine Liste mit 15 Handgriffen in Spielreihenfolge, die alles Offene berührt: D151–D155, die
   offenen Punkte aus D140–D147, die drei Zerlegungen und die Pause-Probe. Überschrift und Vorbereitungsabsatz
