@@ -70,6 +70,8 @@ embeddings and as the fallback.
 - Since 2026-11-14 (fifth amendment): a DM turn sends only persona + recap as the system prompt;
   scene card, state, NPC memory, RAG and alias hint open the user prompt, same text and order —
   the prompt cache now hits on that head. `[latency]` carries `cache_w=` (tokens written).
+- Since 2026-12-23 (sixth amendment): a stream that has begun to speak ends after 120 s without a
+  new message, with the partial answer, like any other mid-stream error.
 - The live evening is isolated (17 old gates parked, optional layers off — one variable). Known
   gaps and the deliberately deferred review findings: the "review of the whole round" amendment.
 
@@ -209,6 +211,7 @@ iex`), not `npm i -g @anthropic-ai/claude-code` as the PRD says. Done in `SETUP.
 - An `AssistantMessage.error` is a backend error; its text is the CLI's "API Error: …" prose and
   must never be spoken.
 - A call that produces nothing for 120 s (streaming: before its first delta) is a backend error.
+  _After_ the first delta there was no limit until the amendment of 2026-12-23.
 
 **Measured in the smoke, Haiku only:** spawn-to-first-message about 0.7 s per call. Not yet
 measured: Opus, a full-size system prompt, cache reads.
@@ -638,3 +641,22 @@ the narration model before the turn's request. None of them breaks the cache of 
 
 Live-unverified: the latency effect (`first_audio`) is not measured yet; the expectation is the
 head's ~10k tokens read from the cache instead of processed, from the second turn on.
+
+## Amendment (2026-12-23, sixth) — a stream that stalls while speaking has a limit
+
+The 120 s limit of a call ended with the first text delta, because no failover is possible past
+that point. Nothing replaced it: a CLI that hung mid-answer never ended the turn, and since the
+narration lock (ADR 067) every later turn queued behind it until the bot was restarted (audit
+2026-12-23, B-06; found by reading, not seen live).
+
+**Decided by Tobi (D160):** an idle limit of 120 s between two stream messages.
+
+- `ClaudeClient._run` waits at most `_STREAM_IDLE_LIMIT_S` (120) for the next SDK message once a
+  delta is out. Every message counts, not only text: thinking frames keep the stream alive. The
+  limit is on silence, never on the length of the answer.
+- The stall leaves as `LLMBackendError` ("Claude stalled mid-answer …") and takes the existing
+  mid-stream path: what was said stays, the history notes `[Antwort unterbrochen]`, the pair is
+  marked degraded, so in the `pause` position the game pauses and the probe looks for the return.
+- Before the first delta and for batch calls nothing changes. Ollama keeps its own 300 s read
+  timeout.
+- Live-unverified: tested with the fake SDK only.

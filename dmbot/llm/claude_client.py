@@ -84,6 +84,12 @@ _AUX_SYSTEM_SUFFIX = (
 # enforced on the text itself by this client (``_CHARS_PER_TOKEN``). ADR 061, amendment 2026-10-25.
 _NARRATION_EFFORT = "low"
 _THINKING_HEADROOM = 1024
+
+# The longest silence between two messages of a stream that has begun to speak (s). Past the first
+# delta there is no failover any more, but a CLI that hangs there would hold the narration lock
+# until the bot is restarted. ADR 061, amendment 2026-12-23.
+_STREAM_IDLE_LIMIT_S = 120.0
+
 # The spoken budget of a streamed turn, in characters per ``num_predict`` token — sized so a
 # turn may run as long as it could on Nemo (~3.4 chars/token), not as long as the same token
 # count is on Opus (~2); the cap is meant as a brake on monologues that rarely engages (ADR 061,
@@ -227,7 +233,7 @@ class ClaudeClient:
         self._cli_path = cli_path or None
         self._allow_api_key = allow_api_key
         # Batch calls: the whole call. Streaming: only until the first delta — after that the turn
-        # is being spoken and the pause/stop path owns a wedged stream, as on Ollama.
+        # is being spoken and only a silence of _STREAM_IDLE_LIMIT_S ends it.
         self._timeout = timeout
         self._app = f"cogitator-dmbot/{app_version}"
         # Working area under the system temp dir (never /tmp): `cwd/` stays EMPTY so the CLI finds
@@ -337,18 +343,17 @@ class ClaudeClient:
         closes the SDK stream, which ends the CLI subprocess."""
         sdk = _sdk()
         self._stderr_tail.clear()
-        deadline: float | None = call.started + self._timeout
+        deadline: float | None = call.started + self._timeout  # None: speaking, the idle limit rules
         stream = sdk.query(prompt=prompt, options=sdk_options)
         messages = stream.__aiter__()
         try:
             while True:
                 try:
-                    if deadline is None:
-                        message = await messages.__anext__()
-                    else:
-                        message = await asyncio.wait_for(
-                            messages.__anext__(), max(deadline - time.monotonic(), 0.001)
-                        )
+                    message = await asyncio.wait_for(
+                        messages.__anext__(),
+                        _STREAM_IDLE_LIMIT_S if deadline is None
+                        else max(deadline - time.monotonic(), 0.001),
+                    )
                 except StopAsyncIteration:
                     break
                 if call.spawn_ms is None:
@@ -411,6 +416,10 @@ class ClaudeClient:
         except LLMBackendError:
             raise
         except TimeoutError as exc:
+            if deadline is None:
+                raise LLMBackendError(
+                    f"Claude stalled mid-answer for {_STREAM_IDLE_LIMIT_S:.0f}s ({call.model})"
+                ) from exc
             raise LLMBackendError(
                 f"Claude did not answer within {self._timeout:.0f}s ({call.model})"
             ) from exc
@@ -662,7 +671,9 @@ class ClaudeClient:
         """Like :meth:`chat`, but yield the answer's text deltas as they arrive. Stopping
         iteration / ``aclose()`` ends the generation (the client-side stop-label abort). An error
         before the first delta raises :class:`LLMBackendError` with nothing yielded, which is
-        what lets the failover re-issue the turn; ``last_stats`` is final once the stream ends."""
+        what lets the failover re-issue the turn; a stream that goes silent for
+        ``_STREAM_IDLE_LIMIT_S`` after it raises the same error, with the partial answer already
+        out. ``last_stats`` is final once the stream ends."""
         call, sdk_options, system_file, prompt = self._begin(system, messages, options, None, spoken=True)
         run = self._run(call, sdk_options, prompt, partial=True)
         try:

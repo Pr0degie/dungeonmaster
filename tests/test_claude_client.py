@@ -15,6 +15,7 @@ from pathlib import Path
 import claude_agent_sdk as sdk
 import pytest
 
+from dmbot.llm import claude_client
 from dmbot.llm.claude_client import (
     _CHARS_PER_TOKEN,
     _THINKING_HEADROOM,
@@ -821,6 +822,32 @@ def test_the_stream_timeout_ends_with_the_first_delta(fake):
     fake(_INIT, _delta("Erster Satz. "), pause, _delta("Zweiter."), _result())
     made = ClaudeClient(timeout=0.05)
     assert asyncio.run(_drain(made.chat_stream(_SPOKEN,_USER))) == ["Erster Satz. ", "Zweiter."]
+    asyncio.run(made.aclose())
+
+
+def test_a_stream_that_stalls_while_speaking_ends_in_a_backend_error(fake, monkeypatch):
+    """Audit B-06: after the first delta there was no limit at all, so a hung CLI held the
+    narration lock until the bot was restarted. The limit counts from the last message."""
+    async def short():
+        await asyncio.sleep(0.1)
+
+    async def hang():
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(claude_client, "_STREAM_IDLE_LIMIT_S", 0.35)
+    query = fake(_INIT, _delta("Eins. "), short, _delta("Zwei. "), short, _delta("Drei. "), short,
+                 _delta("Vier. "), short, _delta("Fünf."), hang, _result())
+    made = ClaudeClient()
+    got = []
+
+    async def go():
+        async for delta in made.chat_stream(_SPOKEN, _USER):
+            got.append(delta)
+
+    with pytest.raises(LLMBackendError, match="stalled"):
+        asyncio.run(asyncio.wait_for(go(), 5))
+    assert got == ["Eins. ", "Zwei. ", "Drei. ", "Vier. ", "Fünf."]  # 0.4 s in all, never 0.35 s of silence
+    assert query.closed == 1
     asyncio.run(made.aclose())
 
 
