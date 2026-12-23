@@ -397,8 +397,9 @@ class SessionRuntime(SessionIngestMixin, ClocksMixin, NpcMemoryMixin, PanelsMixi
             log.info("rulebook RAG store found — retrieval is on")
         else:
             log.info("no RAG store under data/vectordb/ — rule questions run without the book")
-        # Ollama alone, or Claude with Ollama as the loud fallback (DM_LLM_BACKEND, ADR 061).
-        # The retriever above keeps embedding through Ollama on both.
+        # Ollama alone, or Claude (DM_LLM_BACKEND, ADR 061) — a failed Claude pauses the game, or
+        # hands over to Ollama loudly with DM_LLM_ON_FAILURE=fallback. The retriever
+        # above keeps embedding through Ollama either way.
         llm_client = build_llm_client(config)
         self._brain = DMBrain(
             llm_client,

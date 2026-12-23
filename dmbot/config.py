@@ -193,8 +193,8 @@ class Config:
             discord_token=token,
             ollama_host=os.environ.get("OLLAMA_HOST", DEFAULT_OLLAMA_HOST).strip(),
             ollama_model=os.environ.get("OLLAMA_MODEL", "mistral-nemo").strip(),
-            # LLM context window (Ollama num_ctx). High by default now that the bot runs on a
-            # 16 GB 4080 — 8k silently truncated the system prompt (persona + adventure) mid-session.
+            # LLM context window (Ollama num_ctx). High by default: 8k silently truncated the
+            # system prompt (persona + adventure) mid-session.
             # Lower it if VRAM gets tight (XTTS + Whisper share the GPU).
             ollama_num_ctx=_number("OLLAMA_NUM_CTX", "24576"),
             # Anti-repetition sampling. nemo with no penalty (the old default) loops or drifts into
@@ -417,8 +417,8 @@ class Config:
             # plays. Higher = smoother (gaps later) but a longer start delay. Floor 1 (== "stream").
             speech_prebuffer=max(1, int(os.environ.get("DM_SPEECH_PREBUFFER", "3") or "3")),
             # LLM backend (ADR 061): "ollama" = the local path alone, exactly as before; "claude" =
-            # Claude via the Agent SDK on the operator's own subscription login, with Ollama as the
-            # loud fallback (and still the embedder). Never an API key.
+            # Claude via the Agent SDK on the operator's own subscription login, Ollama still
+            # embeds. What a failed Claude means is DM_LLM_ON_FAILURE below. Never an API key.
             llm_backend=llm_backend,
             # Model tiers, chosen inside the client: prose (DM turns, !intro, recap, rules/lore
             # answers) vs schema-constrained side calls (routers + extractors).
