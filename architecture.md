@@ -293,13 +293,12 @@ stores:
   "session_id": "...",
   "system": "imperium_maledictum",   // which system profile is active (see §9)
   "characters": [
-    // stat/skill fields follow the ACTIVE system profile's character schema,
-    // not a fixed set. IM example shown:
+    // only what changes in play; characteristics and skills stay in the sheet (see below)
     { "name": "...", "wounds": 8, "max_wounds": 12,
-      "characteristics": {...}, "skills": {...}, "inventory": ["..."], "conditions": ["..."] }
+      "inventory": ["..."], "conditions": ["..."] }
   ],
-  "npcs":   [ { "name": "...", "attitude": "hostile", "known_since": "..." } ],
-  "quests": [ { "title": "...", "status": "open", "flags": {...} } ],
+  "npcs":   [ { "name": "...", "wounds": 10, "max_wounds": 10, "attitude": "hostile", "scene": "..." } ],
+  "quests": [ { "title": "...", "status": "open", "detail": "...", "given_by": "...", "is_mission": true } ],
   "location": "...",
   "time_ingame": "Tag 2, 14:30",       // rendered mirror — the counter below is the model (ADR 048)
   "time_minutes": 2310,                // minutes since day 1, 00:00; code-owned
