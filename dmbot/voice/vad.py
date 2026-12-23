@@ -115,7 +115,6 @@ class UtteranceSegmenter:
         self._tail = np.empty(0, dtype=np.float32)  # leftover (<512) samples between feeds
 
         self._pad_windows = max(1, round(_SPEECH_PAD_MS / _WINDOW_MS))
-        self._silence_windows_held = round(_MIN_SILENCE_MS / _WINDOW_MS)
         # Pre-speech padding: ring of the most recent windows kept while still silent.
         self._prebuf: deque[np.ndarray] = deque(maxlen=self._pad_windows)
 
@@ -168,8 +167,11 @@ class UtteranceSegmenter:
 
     def _finalize(self) -> None:
         # Trim trailing silence down to the post-speech pad (we collected _MIN_SILENCE_MS of it
-        # to decide the utterance ended; only _SPEECH_PAD_MS belongs in the clip).
-        drop = max(0, self._silence_windows_held - self._pad_windows)
+        # to decide the utterance ended; only _SPEECH_PAD_MS belongs in the clip). Count the
+        # silence that is really there: a forced cut (flush on mic release / mute / leave) can
+        # come mid-word, and trimming a fixed amount then cut off the end of the sentence.
+        silence_windows = round(self._silence_ms / _WINDOW_MS)
+        drop = max(0, silence_windows - self._pad_windows)
         windows = self._collected[: len(self._collected) - drop] if drop else self._collected
         audio = np.concatenate(windows) if windows else np.empty(0, dtype=np.float32)
         speech_ms = self._speech_windows * _WINDOW_MS
