@@ -61,7 +61,7 @@ class PlaybackClient:
     """Stands in for ``OllamaClient``: hands out the recorded raw responses in call order.
 
     Batch-only by design (ADR 046): the harness replays every turn through ``respond()`` /
-    ``respond_opening()``; stream-recorded turns rely on the ADR-017 ``finalize_answer`` parity."""
+    ``respond_opening()``; stream-recorded turns rely on the ADR-017 ``finalize_answer_trimmed`` parity."""
 
     def __init__(self) -> None:
         self._queue: list[str] = []

@@ -13,8 +13,7 @@ from __future__ import annotations
 import logging
 
 from ...llm.roll_router import is_continuation_fragment, marker_key, superseded_by_manifest
-from ...rules import combat
-from ...rules.characters import Character, resolve_manifest_request
+from ...rules.characters import resolve_manifest_request
 from ...rules.marker import ManifestRequest, TestRequest
 
 log = logging.getLogger(__name__)
@@ -134,11 +133,6 @@ class RollRoutingMixin:
             if name.strip():
                 names.add(name.strip().lower())
         return names
-
-    def _toughness_bonus(self, target: Character | None) -> int:
-        """Toughness Bonus for a player from the sheet: the profile's soak characteristic (IM: Tgh),
-        rendered per soak mode (IM: tens digit). 0 if no profile/character/characteristic."""
-        return combat.toughness_bonus(self._rt._profile, self._rt._characters, target)
 
     async def _post_router_dice(self, channel, *, manifesting: set[str] | None = None,
                                 skip: set[str] | None = None) -> set[str]:

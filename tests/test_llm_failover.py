@@ -69,6 +69,10 @@ def _pair(primary: _Side, fallback: _Side | None = None, **kw):
     return FailoverClient(primary, fallback, clock=clock, **kw), fallback, clock
 
 
+def _degraded(pair: FailoverClient) -> bool:
+    return pair.status().degraded_until is not None
+
+
 async def _drain(agen) -> list[str]:
     return [delta async for delta in agen]
 
@@ -87,7 +91,7 @@ def test_a_healthy_primary_answers_and_nothing_is_announced():
     assert fallback.calls == []
     assert pair.last_stats["backend"] == "claude"
     assert "backend" not in primary.last_stats  # a copy — the side's own dict is untouched
-    assert not pair.degraded and not pair.degraded_event.is_set()
+    assert not _degraded(pair) and not pair.degraded_event.is_set()
 
 
 def test_a_stream_that_was_already_open_does_not_undo_a_degrade():
@@ -106,12 +110,12 @@ def test_a_stream_that_was_already_open_does_not_undo_a_degrade():
         return [first, *rest]
 
     assert asyncio.run(go()) == ["Die Tür ", "knarrt."]
-    assert pair.degraded and pair.status().degraded_until == clock.now + 600
+    assert _degraded(pair) and pair.status().degraded_until == clock.now + 600
     assert [n[0] for n in pair.take_notices()] == ["⚠"]
     # After the cooldown a fresh call is what proves recovery.
     clock.now += 601
     asyncio.run(pair.chat("s", _USER))
-    assert not pair.degraded and [n[0] for n in pair.take_notices()] == ["✅"]
+    assert not _degraded(pair) and [n[0] for n in pair.take_notices()] == ["✅"]
 
 
 def test_a_schema_call_does_not_move_the_narration_stats_to_the_other_side():
@@ -175,7 +179,7 @@ def test_after_the_cooldown_the_primary_is_retried_and_a_recovery_is_announced_o
     clock.now += 600
     primary.fail = None
     assert asyncio.run(pair.chat("s", _USER)) == "opus: Die Tür knarrt."
-    assert not pair.degraded and pair.status().last_error is None
+    assert not _degraded(pair) and pair.status().last_error is None
     assert pair.take_notices() == ["✅ Claude antwortet wieder (opus)."]
     asyncio.run(pair.chat("s", _USER))
     assert pair.take_notices() == []
@@ -224,7 +228,7 @@ def test_only_a_backend_error_triggers_the_failover():
     pair, fallback, _ = _pair(primary)
     with pytest.raises(ValueError):
         asyncio.run(pair.chat("s", _USER))
-    assert fallback.calls == [] and not pair.degraded
+    assert fallback.calls == [] and not _degraded(pair)
 
 
 def test_a_failing_fallback_is_not_swallowed():
@@ -244,7 +248,7 @@ def test_stream_fails_over_before_the_first_delta():
     assert asyncio.run(_drain(pair.chat_stream("SYS", _USER, options=options))) == ["Lokale ", "Antwort."]
     assert fallback.calls == [("stream", "SYS", _USER, options)]
     assert primary.streams_closed == 1 and fallback.streams_closed == 1
-    assert pair.degraded and pair.last_stats["backend"] == "ollama"
+    assert _degraded(pair) and pair.last_stats["backend"] == "ollama"
     assert len(pair.take_notices()) == 1
 
 
@@ -263,7 +267,7 @@ def test_stream_does_not_fail_over_once_text_is_out():
 
     assert asyncio.run(go()) == ["Die Tür "]
     assert fallback.calls == []
-    assert pair.degraded and len(pair.take_notices()) == 1
+    assert _degraded(pair) and len(pair.take_notices()) == 1
     assert asyncio.run(_drain(pair.chat_stream("s", _USER))) == ["Lokale ", "Antwort."]
     assert len(primary.calls) == 1
 
@@ -296,7 +300,7 @@ def test_closing_the_stream_early_closes_the_backend_stream_and_is_no_failure():
 
     assert asyncio.run(go()) == "Eins. "
     assert primary.streams_closed == 1
-    assert fallback.calls == [] and not pair.degraded
+    assert fallback.calls == [] and not _degraded(pair)
     assert pair.status().last_backend == "claude"
 
 
@@ -310,7 +314,7 @@ def test_while_degraded_a_stream_goes_straight_to_the_fallback_and_recovers_on_a
     clock.now += 600
     primary.fail = None
     assert asyncio.run(_drain(pair.chat_stream("s", _USER))) == ["Die Tür ", "knarrt."]
-    assert not pair.degraded
+    assert not _degraded(pair)
     assert pair.take_notices() == ["✅ Claude antwortet wieder (opus)."]
 
 
@@ -335,7 +339,7 @@ def test_forcing_the_primary_ends_a_running_cooldown_but_keeps_the_safety_net():
     asyncio.run(pair.chat("s", _USER))
     pair.take_notices()
     pair.force("primary")
-    assert not pair.degraded
+    assert not _degraded(pair)
     assert asyncio.run(pair.chat("s", _USER)).startswith("mistral-nemo")  # still down → still answered
     assert len(primary.calls) == 2  # …but it WAS tried, cooldown or not
     asyncio.run(pair.chat("s", _USER))

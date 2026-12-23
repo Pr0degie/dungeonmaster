@@ -151,7 +151,7 @@ erklären die meisten Eigenheiten im Code:
 | `optional-layers-fail-open-core-fails-loud` | Zusatzschichten fallen leise aus, der Kern laut | die vielen `try/except` mit „never breaks a turn“ |
 | `spoken-audio-cannot-be-retracted` | Gesprochenes lässt sich nicht zurückholen | Zurückhalte-Regeln, Echo-Schutz nur vor dem ersten Ton, Streaming-Regel im Failover |
 | `snapshot-state-at-event-time` | Zustand zum Zeitpunkt des Ereignisses festhalten | `for_dm` an der Äußerung, `classified_from` in `close_turn` |
-| `parity-by-construction` | Zwei Wege zum selben Ergebnis teilen sich eine Funktion | `finalize_answer` für Batch und Stream, `_build_request` |
+| `parity-by-construction` | Zwei Wege zum selben Ergebnis teilen sich eine Funktion | `finalize_answer_trimmed` für Batch und Stream, `_build_request` |
 | `unwired-knobs-and-silent-fallbacks` | Stille Rückfallebenen verstecken Fehler | laute Failover-Meldungen, Warnung bei fehlender `characters.json` |
 | `incidents-become-preflights` | Jeder Vorfall am Tisch wird zu einer Prüfung beim Start | `check_ollama`, `check_claude`, `voice/preflight.py` |
 

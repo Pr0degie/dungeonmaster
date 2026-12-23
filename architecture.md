@@ -202,7 +202,7 @@ httpx POST {wav_path} to Bot A /speak, sequentially  (layer-2 mute, if on, spans
 > **Streaming (ADR 017, `DM_STREAMING=1`).** The first sentence is synthesised + spoken while the
 > rest is still generating, so time-to-first-audio drops from "whole generation + whole synthesis"
 > to "first sentence". The stored history is byte-identical to the non-streaming path (one
-> `finalize_answer` chain shared by both). `DM_STREAMING=0` = the old single-WAV-per-turn path.
+> `finalize_answer_trimmed` chain shared by both). `DM_STREAMING=0` = the old single-WAV-per-turn path.
 
 > **Consistency guard (ADR 045, `DM_CONSISTENCY_GUARD=1`).** Before a batch-path answer reaches
 > TTS/post, deterministic code (`llm/consistency.py`, no LLM judge) checks it against the world

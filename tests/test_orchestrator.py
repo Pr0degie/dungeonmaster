@@ -16,7 +16,6 @@ from dmbot.orchestrator import (
     _ROLE_LABELS,
     _sanitize,
     _strip_leading_label,
-    finalize_answer,
     finalize_answer_markers,
 )
 from dmbot.rules import profile as profile_mod
@@ -50,9 +49,9 @@ def test_finalize_marker_only_in_backticks_is_empty() -> None:
     # the live failure: the model emits ONLY a marker wrapped in backticks → nothing to speak, but
     # the dice request still surfaces (the cog then posts the button and stays silent).
     raw = "`<<TEST Kampf Schwer für Mortn>>`"
-    answer, tests, _manifests, _scenes, _erledigt, _uhr, _zeit = finalize_answer(raw, ["Mortn", *_ROLE_LABELS], _IM)
+    answer, markers = finalize_answer_markers(raw, ["Mortn", *_ROLE_LABELS], _IM)
     assert answer == ""
-    assert tests and tests[0].skill == "Kampf"
+    assert [t.skill for t in markers["tests"]] == ["Kampf"]
 
 
 def test_results_only_turn_suppresses_inline_marker() -> None:

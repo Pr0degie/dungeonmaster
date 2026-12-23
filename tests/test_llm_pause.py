@@ -105,7 +105,7 @@ def test_a_failing_primary_pauses_the_game_and_says_so_once_in_chat_and_voice():
     with pytest.raises(LLMPausedError) as caught:
         asyncio.run(pair.chat("s", _USER))
     assert caught.value.__cause__ is _DOWN and isinstance(caught.value, LLMBackendError)
-    assert nemo.calls == [] and pair.paused and pair.degraded
+    assert nemo.calls == [] and pair.paused
     (notice,) = pair.take_notices()
     assert notice.startswith("⏸ Claude antwortet nicht — das Spiel pausiert.")
     assert notice.spoken == "Die Spielleitung ist gerade nicht erreichbar, das Spiel pausiert."

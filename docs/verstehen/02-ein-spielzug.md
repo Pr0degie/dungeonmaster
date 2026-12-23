@@ -244,7 +244,7 @@ Zurückhalte-Regeln:
 Jeder freigegebene Satz geht über `sink.on_sentence(...)` an die DeliveryPipeline.
 
 Am Ende berechnet `StreamAssembler.finish` die endgültige Antwort noch einmal aus dem
-gesamten Rohtext, mit derselben Funktion wie im Nicht-Streaming-Pfad (`finalize_answer`). So
+gesamten Rohtext, mit derselben Funktion wie im Nicht-Streaming-Pfad (`finalize_answer_trimmed`). So
 steht im Verlauf garantiert derselbe Text, egal welcher Pfad lief. Dabei werden auch die
 Marker herausgelesen und in Warteschlangen gelegt (`_queue_markers`).
 

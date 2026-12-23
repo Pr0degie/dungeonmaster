@@ -1,7 +1,7 @@
 """A turn cut at the spoken budget or output cap ends on its last complete sentence (ADR 061,
 amendment 2026-11-13, second).
 
-The cut itself is ``_trim_to_last_sentence`` inside ``finalize_answer_trimmed`` — the one seam the
+The cut itself is ``_trim_to_last_sentence_counted`` inside ``finalize_answer_trimmed`` — the one seam the
 batch turn and ``StreamAssembler.finish`` share — so spoken, stored and posted text are the same.
 What these tests pin: both paths drop the dangling sentence and keep everything before it, an
 answer that is one unfinished sentence stays as it is, the ✂ line comes from the turn core with

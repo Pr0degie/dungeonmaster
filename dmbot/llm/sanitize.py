@@ -3,12 +3,12 @@
 Pure, regex-only (its one project import is the shared sentence-end rule from the equally pure
 ``dmbot.tts.textsplit``) so it stays unit-testable and an agent tuning these German-text
 guards loads one focused file, not the whole orchestrator. Extracted from ``orchestrator.py``
-(ADR 034); ``finalize_answer`` and the streaming assembler (both ``stream_assembler``) call these.
+(ADR 034); ``finalize_answer_trimmed`` and the streaming assembler (both ``stream_assembler``) call these.
 Covers a leading role label / markdown / self-correction frame / "Als Spielleitung beschreibe
 ich …" preamble (:func:`_sanitize_leading`), a trailing meta-disclaimer / "Was tut ihr?" closer
 (:func:`_sanitize_trailing`), mid-text speaker-label truncation (:func:`_cut_at_labels`), a leaked
 leading label (:func:`_strip_leading_label`), and a mid-sentence-cut fallback
-(:func:`_trim_to_last_sentence`).
+(:func:`_trim_to_last_sentence_counted`).
 """
 
 from __future__ import annotations
@@ -379,17 +379,13 @@ def _sanitize(text: str) -> str:
     return _sanitize_trailing(_unwrap_enclosing_quotes(_sanitize_leading(text)))
 
 
-def _trim_to_last_sentence(text: str) -> str:
+def _trim_to_last_sentence_counted(text: str) -> tuple[str, int]:
     """If a turn was cut mid-sentence (it hit the ``num_predict`` cap), drop the dangling
     fragment so TTS doesn't read half a sentence aloud. Only trims when there *is* a complete
-    sentence to fall back to and real text follows it; a fully-punctuated answer is unchanged."""
-    return _trim_to_last_sentence_counted(text)[0]
-
-
-def _trim_to_last_sentence_counted(text: str) -> tuple[str, int]:
-    """:func:`_trim_to_last_sentence` plus the number of characters of the dropped fragment
-    (surrounding whitespace not counted) — 0 when nothing was dropped. The ✂ line of a cut turn
-    names it (ADR 061, amendment 2026-11-13, second)."""
+    sentence to fall back to and real text follows it; a fully-punctuated answer is unchanged.
+    Returns the text and the number of characters of the dropped fragment (surrounding whitespace
+    not counted) — 0 when nothing was dropped. The ✂ line of a cut turn names it (ADR 061,
+    amendment 2026-11-13, second)."""
     ends = list(_SENTENCE_END.finditer(text))
     if not ends:
         return text, 0  # nothing to fall back to — leave it rather than nuke the whole turn

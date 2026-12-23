@@ -227,14 +227,9 @@ class DiceCog(RollRoutingMixin, DamageMixin, ManifestMixin, commands.Cog):
 
         return _roll
 
-    def _roll_test(self, resolved, skill: str, who: str | None):
-        """One roll through the engine → ``(TestResult | None, German line)``."""
-        result, line, _ = self._roll_test_face(resolved, skill, who)
-        return result, line
-
     def _roll_test_face(self, resolved, skill: str, who: str | None):
-        """:meth:`_roll_test` plus the raw die face rolled (for the result thumbnail):
-        ``(TestResult | None, German line, face)``."""
+        """One roll through the engine → ``(TestResult | None, German line, face)``; ``face`` is
+        the raw die face rolled (for the result thumbnail)."""
         if resolved.target is None:  # no character/skill value — roll, ask them to compare
             d = engine.roll(self._rt._profile.dice, self._rt._rng)
             return None, f"🎲 {skill}: {d.total} — kein hinterlegter Wert, vergleicht mit eurem Bogen.", d.total

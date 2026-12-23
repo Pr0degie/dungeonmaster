@@ -128,3 +128,8 @@ The per-marker *behaviours* are features, not accidents, and must survive exactl
   dict.
 - Test evidence from the round: suite **689 green** (+6 registry tests, 0 changes to existing
   tests).
+
+## Amendment (2026-12-23) — the 7-tuple wrapper is gone
+
+`finalize_answer` had only tests as callers left and is deleted (Tobi's decision, audit 2026-12-23,
+T-02). The seam is `finalize_answer_trimmed`; `finalize_answer_markers` is its two-value view.

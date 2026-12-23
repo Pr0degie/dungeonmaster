@@ -39,7 +39,6 @@ def test_profile_exposes_psyker_block() -> None:
     assert _IM.psyker_enabled()
     assert _IM.psyker_test_skill() == "Psi-Meisterschaft"
     assert _IM.threshold_characteristic() == "Wil"
-    assert "Smite" in _IM.power_names()
 
 
 def test_power_lookup_is_case_insensitive_and_carries_stats() -> None:

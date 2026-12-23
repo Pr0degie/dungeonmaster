@@ -211,7 +211,7 @@ Automatische Tests decken die Maschinerie ab. Für den Rest gibt es eigene Hilfe
 
 1. Weil die Modellantworten aufgezeichnet sind und beim Abspielen unverändert zurückgegeben
    werden. Geprüft wird nur der deterministische Code darum herum.
-2. Die Textsäuberung (`llm/sanitize.py` oder `finalize_answer`): Aus demselben Rohtext
+2. Die Textsäuberung (`llm/sanitize.py` oder `finalize_answer_trimmed`): Aus demselben Rohtext
    entsteht eine andere gesprochene Antwort.
 3. Den Bericht lesen und prüfen, dass nur `marker` abweicht. Dann die synthetischen Goldens
    mit dem Generator neu erzeugen und den Git-Diff der `.jsonl`-Dateien durchsehen: Jede

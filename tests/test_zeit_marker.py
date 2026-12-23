@@ -3,7 +3,7 @@ payloads), the finalize seam and streaming parity — mirroring tests/test_uhr_m
 
 from __future__ import annotations
 
-from dmbot.llm.stream_assembler import StreamAssembler, finalize_answer
+from dmbot.llm.stream_assembler import StreamAssembler, finalize_answer_markers
 from dmbot.rules.marker import extract_zeit
 
 LABELS = ["Timo", "Spielleiter", "DM"]
@@ -45,9 +45,10 @@ def test_extract_zeit_collects_all_markers_in_order() -> None:
 
 def test_finalize_answer_returns_zeit_requests() -> None:
     raw = "Die Durchsuchung dauert. <<ZEIT +2h>>"
-    answer, tests, manifests, scenes, erledigt, uhr, zeit = finalize_answer(raw, LABELS, None)
+    answer, markers = finalize_answer_markers(raw, LABELS, None)
     assert "<<" not in answer
-    assert tests == [] and manifests == [] and scenes == [] and erledigt == [] and uhr == []
+    zeit = markers.pop("zeit")
+    assert not any(markers.values())  # and nothing else
     assert len(zeit) == 1 and zeit[0].minutes == 120
 
 
@@ -73,5 +74,5 @@ def test_zeit_marker_split_across_a_chunk_boundary_is_extracted_not_spoken() -> 
 def test_stream_and_batch_parity_for_zeit_text() -> None:
     deltas = ["Der Marsch kostet euch Stunden. <<ZEIT +5h>>", " Endlich seht ihr die Tore."]
     _, res = _run(deltas)
-    expected, _t, _m, _s, _e, _u, _z = finalize_answer("".join(deltas), LABELS, None)
+    expected, _markers = finalize_answer_markers("".join(deltas), LABELS, None)
     assert res.answer == expected

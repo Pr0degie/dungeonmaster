@@ -1,6 +1,6 @@
 """Augmetik / Implantate subsystem (ADR 023) — deterministic unit tests.
 
-Covers the profile catalog + limit helpers, the armour/characteristic summation, the
+Covers the profile catalog, the armour/characteristic summation, the
 ``resolve_target`` characteristic hook (e.g. Augur-Array +5 Perception lifting a Wahrnehmung
 Test), the ``Character`` round-trip, and the soak effect of augmetic armour in the damage engine.
 All pure + fixed-seed where dice are involved.
@@ -10,13 +10,11 @@ from __future__ import annotations
 
 import dataclasses
 import random
-import types
 
 from dmbot.rules import engine, profile as profile_mod
 from dmbot.rules.characters import (
     Character, CharacterStore, augmetic_armour, augmetic_bonus, resolve_target,
 )
-from dmbot.voice.dicecog import DiceCog
 
 _REAL_IM = profile_mod.load("imperium_maledictum")
 # The tests below pin the engine's characteristic soak — a Toughness Bonus taken off the damage.
@@ -34,16 +32,9 @@ def _store(char_dict: dict) -> CharacterStore:
 
 def test_profile_exposes_augmetics() -> None:
     assert _IM.augmetics_enabled()
-    assert "Augur-Array" in _IM.augmetic_names()
     arm = _IM.augmetic("augmetischer arm")  # case-insensitive
     assert arm is not None and arm["name"] == "Augmetischer Arm"
     assert any(e["type"] == "armour" and e["value"] == 1 for e in arm["effects"])
-
-
-def test_augmetic_limit_is_toughness_bonus() -> None:
-    assert _IM.augmetic_limit(45) == 4
-    assert _IM.augmetic_limit(52) == 5
-    assert _IM.augmetic_limit(None) == 0
 
 
 def test_unknown_augmetic_is_none() -> None:
@@ -104,26 +95,3 @@ def test_augmetic_armour_reduces_applied_damage() -> None:
     with_arm = engine.resolve_damage(roll, success_level=2, soak=4 + augmetic_armour(
         _IM, Character.from_dict({"name": "Vask", "augmetics": ["Augmetischer Arm"]})))
     assert with_arm.applied == base.applied - 1
-
-
-# -- soak lookup tolerates a whitespace-drifted sheet key (finding #9) ---------------------
-
-def _toughness_cog(store: CharacterStore) -> DiceCog:
-    """A DiceCog wired with just the profile + store that _toughness_bonus reads."""
-    cog = DiceCog.__new__(DiceCog)  # skip __init__ (needs a real bot)
-    cog._rt = types.SimpleNamespace(_profile=_IM, _characters=store)
-    return cog
-
-
-def test_toughness_bonus_clean_key() -> None:
-    store = CharacterStore([Character.from_dict({"name": "Seskin", "characteristics": {"Tgh": 45}})])
-    cog = _toughness_cog(store)
-    assert cog._toughness_bonus(store.get("Seskin")) == 4  # tens of 45
-
-
-def test_toughness_bonus_tolerates_trailing_space_in_sheet_key() -> None:
-    # A sheet whose Toughness key drifted to "Tgh " (trailing space) must still soak correctly:
-    # the old hand-rolled loop lower-cased but did not strip, so it returned 0 (finding #9).
-    store = CharacterStore([Character.from_dict({"name": "Vask", "characteristics": {"Tgh ": 45}})])
-    cog = _toughness_cog(store)
-    assert cog._toughness_bonus(store.get("Vask")) == 4

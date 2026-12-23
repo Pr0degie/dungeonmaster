@@ -38,7 +38,6 @@ from .llm.sanitize import (  # noqa: F401
     _sanitize,
     _sanitize_leading,
     _strip_leading_label,
-    _trim_to_last_sentence,
 )
 from .llm.echo_guard import (  # noqa: F401
     _ECHO_NUDGE,
@@ -55,7 +54,7 @@ from .llm.director_msgs import (  # noqa: F401
 from .llm.consistency import Violation
 from .llm.turn_actions import group_by_speaker
 from .llm.stream_assembler import (  # noqa: F401
-    StreamAssembler, finalize_answer, finalize_answer_markers, finalize_answer_trimmed,
+    StreamAssembler, finalize_answer_markers, finalize_answer_trimmed,
 )
 
 # The records moved to dmbot/brain/channel.py; re-exported for the same reason (ADR 034): the

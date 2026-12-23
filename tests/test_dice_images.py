@@ -254,7 +254,7 @@ def _fate_cog(rng):
 
 def _fate_decide(cog, spend: bool) -> _Msg:
     resolved = SimpleNamespace(target=40, difficulty="Herausfordernd")
-    first, line = cog._roll_test(resolved, "Heimlichkeit", "Rektalus")
+    first, line, _face = cog._roll_test_face(resolved, "Heimlichkeit", "Rektalus")
     msg = _Msg()
     decide = cog._make_fate_decision(object(), None, msg, resolved, "Heimlichkeit", "Rektalus",
                                      first, line)

@@ -4,7 +4,7 @@ a flag; code validates and applies it (golden rule #3), exactly like ``<<ORT>>``
 
 from __future__ import annotations
 
-from dmbot.llm.stream_assembler import StreamAssembler, finalize_answer
+from dmbot.llm.stream_assembler import StreamAssembler, finalize_answer_markers
 from dmbot.orchestrator import _ROLE_LABELS
 from dmbot.rules.marker import extract_erledigt
 
@@ -62,9 +62,10 @@ def test_multiple_erledigt_all_collected_in_order() -> None:
 
 def test_finalize_answer_returns_erledigt_requests() -> None:
     raw = "Ihr habt den Schmuggel aufgedeckt. <<ERLEDIGT geh-1>>"
-    answer, tests, manifests, scenes, erledigt, _uhr, _zeit = finalize_answer(raw, LABELS, None)
+    answer, markers = finalize_answer_markers(raw, LABELS, None)
     assert "<<" not in answer
-    assert tests == [] and manifests == [] and scenes == []
+    erledigt = markers.pop("erledigt")
+    assert not any(markers.values())  # and nothing else
     assert len(erledigt) == 1 and erledigt[0].element_id == "geh-1"
 
 
@@ -90,5 +91,5 @@ def test_erledigt_marker_split_across_a_chunk_boundary_is_extracted_not_spoken()
 def test_stream_and_batch_parity_for_erledigt_text() -> None:
     deltas = ["Die Kiste ist offen. <<ERLEDIGT opp-2>>", " Ihr seht die Wahrheit."]
     _, res = _run(deltas)
-    expected, _t, _m, _s, _e, _u, _z = finalize_answer("".join(deltas), LABELS, None)
+    expected, _markers = finalize_answer_markers("".join(deltas), LABELS, None)
     assert res.answer == expected

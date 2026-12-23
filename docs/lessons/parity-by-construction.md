@@ -6,7 +6,7 @@ shared pure function both paths call.**
 
 ## What happened
 
-- One `finalize_answer` shared by batch and streaming so stored == batch == spoken; the
+- One `finalize_answer_trimmed` shared by batch and streaming so stored == batch == spoken; the
   sanitizer split into leading/trailing halves "so the two can't drift" (ADR 017).
 - Reproducing wound arithmetic in a second place was rejected because future drift would
   silently desync the narrated number from actual state (ADR 037).

@@ -146,11 +146,6 @@ class SystemProfile:
         cname, stats = match
         return {"name": cname, **(stats or {})}
 
-    @staticmethod
-    def _catalog_names(catalog: dict) -> list[str]:
-        """All catalogued names in declaration order."""
-        return list(catalog or {})
-
     # -- combat (Phase 9: auto damage) ----------------------------------------------------
     # All optional: a profile without a "combat" block simply has no auto-damage flow (the test
     # still rolls and reports, but no wounds are applied). Keeps the engine system-agnostic.
@@ -240,10 +235,6 @@ class SystemProfile:
             return None
         return self._catalog_lookup(self.psyker.get("powers", {}) or {}, name)
 
-    def power_names(self) -> list[str]:
-        """All catalogued power names (declaration order) — for the prompt/classifier."""
-        return self._catalog_names(self.psyker.get("powers", {}) or {})
-
     def power_damage(self, name: str | None) -> dict | None:
         """The structured damage a power deals when it manifests, or ``None`` (unknown power or a
         power without a ``damage`` block — the effect stays narrative). Normalised from the
@@ -303,19 +294,6 @@ class SystemProfile:
         if not name:
             return None
         return self._catalog_lookup(self.augmetics.get("catalog", {}) or {}, name)
-
-    def augmetic_names(self) -> list[str]:
-        """All catalogued augmetic names (declaration order) — for the prompt / creation form."""
-        return self._catalog_names(self.augmetics.get("catalog", {}) or {})
-
-    def augmetic_limit(self, toughness_value: int | None) -> int:
-        """Max number of augmetics (IM: Toughness Bonus = tens of Toughness; 'Flesh is Weak'
-        doubles it, applied by the caller). 0 if no characteristic value is known."""
-        if toughness_value is None:
-            return 0
-        cfg = self.augmetics.get("limit", {}) or {}
-        mode = cfg.get("mode", "tens")
-        return toughness_value // 10 if mode == "tens" else int(toughness_value)
 
 
 def systems_dir() -> Path:

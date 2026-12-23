@@ -4,7 +4,7 @@ marker copies."""
 
 from __future__ import annotations
 
-from dmbot.llm.stream_assembler import StreamAssembler, finalize_answer
+from dmbot.llm.stream_assembler import StreamAssembler, finalize_answer_markers
 from dmbot.rules.marker import extract_uhr
 
 LABELS = ["Timo", "DM", "Spielleiter"]
@@ -40,9 +40,10 @@ def test_extract_uhr_multiple_markers_all_collected() -> None:
 
 def test_finalize_answer_returns_uhr_requests() -> None:
     raw = "Die Ermittler kommen näher. <<UHR arbites>>"
-    answer, tests, manifests, scenes, erledigt, uhr, _zeit = finalize_answer(raw, LABELS, None)
+    answer, markers = finalize_answer_markers(raw, LABELS, None)
     assert "<<" not in answer
-    assert tests == [] and manifests == [] and scenes == [] and erledigt == []
+    uhr = markers.pop("uhr")
+    assert not any(markers.values())  # and nothing else
     assert len(uhr) == 1 and uhr[0].clock_id == "arbites"
 
 
@@ -68,5 +69,5 @@ def test_uhr_marker_split_across_a_chunk_boundary_is_extracted_not_spoken() -> N
 def test_stream_and_batch_parity_for_uhr_text() -> None:
     deltas = ["Der Alarm schrillt weiter. <<UHR alarm>>", " Niemand schläft heute."]
     _, res = _run(deltas)
-    expected, _t, _m, _s, _e, _u, _z = finalize_answer("".join(deltas), LABELS, None)
+    expected, _markers = finalize_answer_markers("".join(deltas), LABELS, None)
     assert res.answer == expected

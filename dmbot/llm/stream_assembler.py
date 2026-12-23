@@ -1,7 +1,7 @@
 """Streaming sentence-assembler + the shared answer-finalisation seam (ADR 017).
 
 Pure and ``DMBrain``-state-free, extracted from ``orchestrator.py`` (ADR 034, E4).
-:func:`finalize_answer` is the single post-processing path shared by the batch turn
+:func:`finalize_answer_trimmed` is the single post-processing path shared by the batch turn
 (``DMBrain._chat_once``) and the streaming :meth:`StreamAssembler.finish`, so the
 stored history is identical for the same raw text (the parity guarantee). :class:`StreamAssembler`
 turns raw LLM deltas into speakable, already-sanitised sentences with the ADR-017 hold-back rules.
@@ -22,16 +22,7 @@ from .sanitize import (
     _strip_leading_label,
     _trim_to_last_sentence_counted,
 )
-from ..rules.marker import (
-    ClockTickRequest,
-    ErledigtRequest,
-    ManifestRequest,
-    SceneRequest,
-    TestRequest,
-    ZeitRequest,
-    clean_narration,
-    extract_all,
-)
+from ..rules.marker import clean_narration, extract_all
 from ..rules.profile import SystemProfile
 from ..tts.textsplit import split_completed
 
@@ -70,19 +61,6 @@ def finalize_answer_trimmed(
     answer, markers = extract_all(answer, profile)  # strip every <<…>> marker in registry order
     answer, dropped = _trim_to_last_sentence_counted(answer)
     return (META_FALLBACK_DE if meta_only else answer), markers, dropped
-
-
-def finalize_answer(
-    raw: str, labels: list[str], profile: SystemProfile | None
-) -> tuple[
-    str, list[TestRequest], list[ManifestRequest], list[SceneRequest],
-    list[ErledigtRequest], list[ClockTickRequest], list[ZeitRequest],
-]:
-    """Tuple view of :func:`finalize_answer_markers` — the historical public shape (answer,
-    tests, manifests, scenes, erledigt, uhr, zeit), kept for existing callers and tests
-    (ADR 051). The tuple order is the registry order."""
-    answer, markers = finalize_answer_markers(raw, labels, profile)
-    return (answer, *markers.values())
 
 
 # --- Streaming assembler (ADR 017) --------------------------------------------------------------
@@ -137,7 +115,7 @@ class StreamAssembler:
     - a mid-text speaker label (``_cut_at_labels``) sets :attr:`stopped` so the caller aborts the
       HTTP stream and only the pre-label narration is kept.
 
-    :meth:`finish` recomputes the answer with :func:`finalize_answer` on the accumulated raw, so
+    :meth:`finish` recomputes the answer with :func:`finalize_answer_trimmed` on the accumulated raw, so
     history parity holds by construction; ``remaining`` is whatever of that answer wasn't spoken.
     """
 

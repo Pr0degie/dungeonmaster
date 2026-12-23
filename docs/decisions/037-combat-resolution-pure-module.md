@@ -87,3 +87,9 @@ guard) into `transcriber.py`, dropping the inline duplicate + dead constants, an
   ADR 038).
 - **Build workflow:** implemented via a 2-agent workflow — parallel implementation plus an
   adversarial verify pass.
+
+## Amendment (2026-12-23) — `DiceCog._toughness_bonus` is gone
+
+The cog's one-line wrapper lost its last production caller with D155 and is deleted together with
+its two tests (Tobi's decision, audit 2026-12-23, T-02). `combat.toughness_bonus` and its tests,
+including the drifted `"Tgh "` key, stay.
