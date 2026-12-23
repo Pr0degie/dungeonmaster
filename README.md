@@ -155,25 +155,57 @@ Tailscale/firewall blocking · `409` = Bot A not in the voice channel.
 
 ## Discord commands
 
-Prefix is `!`. Type them in any text channel the bot can read.
+Prefix is `!`. Type them in any text channel the bot can read. Names with spaces go in quotes
+(`!damage "Die Aufseherin" 4`). `!help` lists every command.
+
+**Session and speech**
 
 | Command | Does |
 |---|---|
 | `!join` / `!j` | DMbot joins your voice channel and starts listening (the whole table is transcribed to the log) |
 | `!leave` | leave the voice channel and end the session (clears its buffer + history) |
+| `!start` | the DM speaks the opening briefing (who you are, what the mission is) |
+| `!intro` | the DM speaks a longer opening monologue; `!intro test` is the gapless one-track variant |
+| `!wrap` | generate and store the session recap; the next session opens with it |
 | `!dm [text]` | run a DM turn — answers the speech routed to the DM (or the given `text`) — and speaks it aloud |
 | `!redo` / `!r` | re-run the **last** DM turn with the same input — for when the DM misunderstood |
 | `!mic` | re-post the push-to-talk button at the bottom of the chat (if it scrolled away) |
 | `!pausebutton` | (re)post the pause panel — a ⏸ button + status embed (the **Esc** key in the DMbot terminal does the same) |
-| `!roll <dice>` | roll raw dice through the engine (`!roll 1d100`, `!roll 2d10+3`) — a smoke test |
-| `!test <skill> [difficulty] [für name]` | request a test → posts a 🎲 button; the engine rolls + resolves it (`!test Wahrnehmung Schwer für Tobi`) |
-| `!turn` / `!order` | show / rotate the turn order ("whose turn"), seeded from the voice channel |
-| `!rules` / `!regeln` | show the active system's essential rules as a paged embed (◀/▶ to flip pages) |
-| `!lore [topic\|frage]` / `!hintergrund` | Weltwissen: no arg / topic → paged rundown (`!lore chaos`); a question → the matching compendium sections (`!lore wer ist der Imperator?`); read-only, not spoken — `!lore tts [topic]` reads a topic aloud section by section |
+| `!sprechmodus [stream\|puffer\|nahtlos] [flach\|intoniert]` | how answers are spoken; without an argument it shows the setting |
+| `!backend [claude\|ollama\|auto]` | which LLM backend answers, and why; pins one side for this session |
 | `!say <text>` | speak arbitrary text aloud — a TTS + bridge smoke test |
 | `!voice [name]` | switch the XTTS speaker (no name → show current); only with `TTS_ENGINE=xtts` |
 | `!voices` | list the XTTS built-in speakers; only with `TTS_ENGINE=xtts` |
 | `!vstatus` | show connection / listening / Opus / **paused** state |
+
+**Dice, rules and lore**
+
+| Command | Does |
+|---|---|
+| `!roll <dice>` | roll raw dice through the engine (`!roll 1d100`, `!roll 2d10+3`) — a smoke test |
+| `!test <skill> [difficulty] [für name]` | request a test → posts a 🎲 button; the engine rolls + resolves it (`!test Wahrnehmung Schwer für Tobi`) |
+| `!turn` / `!order` | show / rotate the turn order ("whose turn"), seeded from the voice channel |
+| `!rules [frage]` / `!regeln` | without a question: the active system's essential rules as a paged embed (◀/▶ to flip pages); with one: an answer from the ingested rulebook |
+| `!lore [topic\|frage]` / `!hintergrund` | Weltwissen: no arg / topic → paged rundown (`!lore chaos`); a question → the matching compendium sections (`!lore wer ist der Imperator?`); read-only, not spoken — `!lore tts [topic]` reads a topic aloud section by section |
+
+**World state, scenes and pressure**
+
+| Command | Does |
+|---|---|
+| `!damage "<Name>" <n>` / `!heal "<Name>" <n>` | book wounds by hand, or restore them (a combat hit books its own) |
+| `!npc add <Name> [wounds] [TB] [armour]` / `!npc list` | register an enemy the party can damage; list the known NPCs |
+| `!npcmem "<Name>"` | what an NPC remembers (read-only) |
+| `!agenda "<NPC>" <goal>\|weg` / `!agenden` | set or remove an NPC's offscreen goal; list them all |
+| `!ort <scene id>` / `!szenen` | move the scene pointer; list the adventure's scenes |
+| `!ortmodus [verbunden\|frei]` | how far an automatic scene change may jump |
+| `!erledigt <id>` / `!offen <id>` | tick off an opportunity or secret of the current scene; reopen it |
+| `!automatik [name] [an\|aus]` | show or switch the automatic steps after a turn |
+| `!fakt` / `!fakt weg <text>` | list the recorded items and promises; take a wrong one back |
+| `!quest` / `!quest erledigt <title>` | list the open quests; close one |
+| `!uhr neu "<Name>" <4\|6\|8>`, `!uhr tick\|zurück\|weg <id>` / `!uhren` | manage the consequence clocks; list them |
+| `!zeit [+6h\|tag]` | show the in-game time, or let time pass |
+| `!frist neu "<Label>" <+duration>`, `!frist weg <id>` / `!fristen` | manage in-game deadlines; list them |
+| `!faden neu "<Detail>" [1-3]`, `!faden erledigt\|weg <id>` / `!fäden` | manage the loose threads; list them |
 
 > **Push-to-talk** (default `DM_PUSH_TO_TALK=1`): tap the **🎙 button** posted on `!join` *before*
 > you speak to the DM and again when you're done — only that speech reaches the DM, while the whole
