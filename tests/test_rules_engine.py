@@ -159,3 +159,16 @@ def test_scoped_doubles_keep_the_fumble_on_an_attack() -> None:
 def test_scoped_doubles_is_a_no_op_for_an_unscoped_profile() -> None:
     raw = engine.resolve_test(_IM, 20, _Seq(33))
     assert engine.scope_doubles(_IM, raw, "Heimlichkeit") is raw
+
+
+def test_roll_refuses_more_dice_or_sides_than_the_limit() -> None:
+    """`!roll` takes its notation from a Discord message and rolls on the event loop: an
+    unbounded count would stall the bot (audit 2026-12-23). The limit is its own error, so the
+    command can say what is wrong; it stays a DiceError for every other caller."""
+    rng = random.Random(1)
+    assert len(engine.roll(f"{engine.MAX_DICE}d6", rng).dice) == engine.MAX_DICE
+    assert engine.roll(f"1d{engine.MAX_SIDES}", rng).total >= 1
+    for notation in (f"{engine.MAX_DICE + 1}d6", "999999999999d6", f"1d{engine.MAX_SIDES + 1}"):
+        with pytest.raises(engine.DiceLimitError):
+            engine.roll(notation, rng)
+    assert issubclass(engine.DiceLimitError, engine.DiceError)

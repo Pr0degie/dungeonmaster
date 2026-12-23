@@ -550,10 +550,15 @@ class DiceCog(RollRoutingMixin, DamageMixin, ManifestMixin, commands.Cog):
     @commands.command(name="roll")
     async def roll(self, ctx: commands.Context, *, dice: str = "1d100") -> None:
         """Roll raw dice through the engine: `!roll 1d100`, `!roll 2d10+3`. A smoke test."""
+        shown = dice if len(dice) <= 60 else dice[:57] + "…"  # the echo must fit a message
         try:
             result = engine.roll(dice, self._rt._rng)
+        except engine.DiceLimitError:
+            await ctx.send(f"Zu viele Würfel oder Seiten in `{shown}` — höchstens "
+                           f"{engine.MAX_DICE} Würfel mit je höchstens {engine.MAX_SIDES} Seiten.")
+            return
         except engine.DiceError:
-            await ctx.send(f"Unverständlicher Würfelausdruck `{dice}` — z. B. `1d100`, `2d10+3`.")
+            await ctx.send(f"Unverständlicher Würfelausdruck `{shown}` — z. B. `1d100`, `2d10+3`.")
             return
         detail = ""
         if result.dice:

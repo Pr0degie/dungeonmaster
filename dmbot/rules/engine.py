@@ -28,8 +28,19 @@ _INT_RE = re.compile(r"^\s*([+-]?\d+)\s*$")
 _default_rng = random.Random()
 
 
+# Upper bounds of one dice expression. `!roll` takes its notation from a Discord message, and
+# the dice are rolled one by one on the event loop: without a bound `!roll 999999999d6` stalls
+# the whole bot. No table roll comes near these numbers; 100 dice also still fit one message.
+MAX_DICE = 100
+MAX_SIDES = 1_000_000
+
+
 class DiceError(ValueError):
     """Unparseable dice notation."""
+
+
+class DiceLimitError(DiceError):
+    """Readable notation, but more dice or sides than :data:`MAX_DICE` / :data:`MAX_SIDES`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +64,10 @@ def roll(notation: str, rng: random.Random | None = None) -> DiceRoll:
         modifier = int(m.group(3).replace(" ", "")) if m.group(3) else 0
         if count < 1 or sides < 1:
             raise DiceError(f"invalid dice notation: {notation!r}")
+        if count > MAX_DICE or sides > MAX_SIDES:
+            raise DiceLimitError(
+                f"dice notation over the limit ({MAX_DICE} dice, {MAX_SIDES} sides): {notation[:40]!r}"
+            )
         dice = tuple(rng.randint(1, sides) for _ in range(count))
         return DiceRoll(total=sum(dice) + modifier, dice=dice, modifier=modifier, notation=notation)
     m = _INT_RE.match(notation)
