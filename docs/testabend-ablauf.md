@@ -59,8 +59,9 @@ Dazu vier Nachzügler, die den gesprochenen Text und die Würfel betreffen:
   `🚫 Whisper-Halluzination verworfen (Name): …` — die Zeile ist der Beweis, dass der Filter greift.
 
 Zwei Einstellungen vorher prüfen: `DM_DEBUG_CHANNEL` (sonst sind Ablehnungen unsichtbar) und
-`OLLAMA_NUM_PARALLEL` ≥ 2 — sonst serialisiert Ollama die zwei Klassifikatoren, die auf einer
-Zugnaht laufen, und der zweite kippt in seinen Timeout, statt zu antworten.
+`OLLAMA_NUM_PARALLEL` ≥ 2 — sonst serialisiert Ollama die drei Klassifikatoren (Szene, Fakten,
+NSCs), die auf einer Zugnaht laufen, und die hinteren können in ihren Timeout kippen, statt zu
+antworten.
 
 Der Sprechmodus-Vergleich aus [speech-mode-comparison.md](speech-mode-comparison.md) gehört an
 den Anfang des Abends: er dauert fünf Minuten und entscheidet, wie der ganze Rest klingt.
