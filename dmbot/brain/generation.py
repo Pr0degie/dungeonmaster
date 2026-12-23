@@ -230,7 +230,6 @@ class GenerationMixin:
             attempt = _Attempt(*await self._chat_once(session, user_msg, labels, history_prefix, num_predict=num_predict, temperature=temperature))
         else:
             attempt = await self._stream_once(session, user_msg, labels, history_prefix, sink, num_predict=num_predict, temperature=temperature)
-            prev = self._prev_answer(history_prefix)  # the streamed path has always read it after the stream
         answer, markers, remaining = attempt.answer, attempt.markers, attempt.remaining
         suppressed = False
         problem = None if (attempt.errored or attempt.spoke_any) else self._answer_problem(answer, user_msg, prev)
