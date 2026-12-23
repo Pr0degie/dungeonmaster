@@ -388,7 +388,7 @@ whoever asks why.
 - `DiceCog.cog_unload` ends the roll waits but not the running presentation tasks in
   `self._presentations` (throw preparation, `_animate_result` with its reveal sleep): a task still
   running when the cog unloads edits its dice message afterwards or is destroyed while pending.
-  Found by the review of D0 (2026-11-27), there before D0. Not touched here.
+  Found by the review of D0 (2026-11-27), there before D0. Not touched here. Fixed 2026-12-23.
 
 ## Live-unverified after each round
 

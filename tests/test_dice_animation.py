@@ -559,3 +559,24 @@ def test_a_send_carrying_a_file_is_not_retried_on_a_5xx() -> None:
     with pytest.raises(discord.HTTPException):
         asyncio.run(SessionRuntime._send_once(None, _Channel(), "x", {"file": object()}))
     assert len(sent) == 1
+
+
+def test_unloading_the_cog_ends_running_presentations() -> None:
+    """Audit T-11: a throw still playing edited its dice message after the cog was gone, or was
+    destroyed while pending."""
+    cog = DiceCog(None, make_runtime())
+    edited: list[str] = []
+
+    async def go() -> None:
+        async def reveal() -> None:
+            await asyncio.sleep(0.05)
+            edited.append("result")
+
+        task = cog._spawn_presentation(reveal())
+        await asyncio.sleep(0)
+        await cog.cog_unload()
+        assert task.cancelled() and cog._presentations == set()
+        await asyncio.sleep(0.1)
+
+    asyncio.run(go())
+    assert edited == []

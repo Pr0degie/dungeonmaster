@@ -494,6 +494,10 @@ class DiceCog(RollRoutingMixin, DamageMixin, ManifestMixin, commands.Cog):
 
     async def cog_unload(self) -> None:
         self._cancel_all_roll_waits()
+        running = list(self._presentations)  # each removes itself from the set when it is done
+        for task in running:
+            task.cancel()
+        await asyncio.gather(*running, return_exceptions=True)
 
     async def _narrate_after_wait(self, channel, guild_id, cid: int, wait: float) -> None:
         await asyncio.sleep(wait)
