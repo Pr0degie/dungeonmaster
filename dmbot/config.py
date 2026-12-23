@@ -20,6 +20,20 @@ LLM_BACKENDS = ("ollama", "claude")
 LLM_ON_FAILURE = ("pause", "fallback")
 
 
+def _number(name: str, default: str, cast: type = int, *, minimum: float | None = None):
+    """The environment variable ``name`` as a number. Unset or empty means ``default``; a value that
+    is no number, or below ``minimum``, ends the start with a sentence that names the variable."""
+    raw = os.environ.get(name, "").strip() or default
+    try:
+        value = cast(raw)
+    except ValueError:
+        kind = "whole number" if cast is int else "number"
+        raise RuntimeError(f"{name}={raw!r} is not a {kind}.") from None
+    if minimum is not None and value < minimum:
+        raise RuntimeError(f"{name}={raw} must be at least {minimum:g}.")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class Config:
     """Resolved DMbot configuration. Build it with :meth:`load`."""
@@ -178,15 +192,15 @@ class Config:
             # LLM context window (Ollama num_ctx). High by default now that the bot runs on a
             # 16 GB 4080 — 8k silently truncated the system prompt (persona + adventure) mid-session.
             # Lower it if VRAM gets tight (XTTS + Whisper share the GPU).
-            ollama_num_ctx=int(os.environ.get("OLLAMA_NUM_CTX", "24576")),
+            ollama_num_ctx=_number("OLLAMA_NUM_CTX", "24576"),
             # Anti-repetition sampling. nemo with no penalty (the old default) loops or drifts into
             # generic filler on a 12B model; a mild penalty curbs it before the post-hoc echo guard
             # has to. 1.1 is gentle — too high frays German fluency / blocks legitimate re-use of a
             # name. repeat_last_n is the look-back window. Tune by ear (1.0 = off).
-            ollama_repeat_penalty=float(os.environ.get("DM_REPEAT_PENALTY", "1.1")),
-            ollama_repeat_last_n=int(os.environ.get("DM_REPEAT_LAST_N", "256")),
+            ollama_repeat_penalty=_number("DM_REPEAT_PENALTY", "1.1", float),
+            ollama_repeat_last_n=_number("DM_REPEAT_LAST_N", "256"),
             bridge_host=os.environ.get("DM_BRIDGE_HOST", "127.0.0.1").strip(),
-            bridge_port=int(os.environ.get("DM_BRIDGE_PORT", "8765")),
+            bridge_port=_number("DM_BRIDGE_PORT", "8765"),
             # Shared secret for the cross-machine bridge. Empty = localhost path mode (no secret).
             # Off-loopback the WAV is sent as bytes and this must match Bot A's DM_BRIDGE_SECRET.
             bridge_secret=os.environ.get("DM_BRIDGE_SECRET", "").strip(),
@@ -229,22 +243,22 @@ class Config:
             # (D43/ADR 018): with streaming, first audio no longer waits on turn length. The
             # speaker-label stops stay as the backstop against scripted-party runaways. The
             # orchestrator trims a capped turn to its last full sentence. Tune by ear.
-            dm_num_predict=int(os.environ.get("DM_NUM_PREDICT", "220")),
+            dm_num_predict=_number("DM_NUM_PREDICT", "220"),
             # Length cap for the one-time !intro opening monologue (ADR 031). The intro establishes
             # place + mission + how they got here AND gives each player character a personal beat —
             # impossible inside the normal 2–4-sentence cap, so it runs on its own, larger budget.
             # One-off command (not a per-turn cost), so a generous default is safe; tune by ear.
-            dm_intro_num_predict=int(os.environ.get("DM_INTRO_NUM_PREDICT", "800")),
+            dm_intro_num_predict=_number("DM_INTRO_NUM_PREDICT", "800"),
             # Sampling temperature for the !intro opening monologue only (D83). The opening turns
             # otherwise run at the model default (~0.8). 0.7, not 0.5: the deterministic meta-open
             # strip catches the higher-temp downside (D84/ADR 041). Tune by ear: toward 0.8 = more
             # flair, 0.3 = flatter.
-            dm_intro_temperature=float(os.environ.get("DM_INTRO_TEMPERATURE", "0.7")),
+            dm_intro_temperature=_number("DM_INTRO_TEMPERATURE", "0.7", float),
             # Cap on how many buffered player lines a !dm turn sends. Continuous transcription
             # (no wake word) piles up table talk + jokes between turns; sending all of it drowns
             # the real action, so keep only the most recent N. 0 = unbounded. Lower = snappier
             # focus on the latest intent, higher = more table context per turn.
-            dm_max_lines=int(os.environ.get("DM_MAX_LINES", "8")),
+            dm_max_lines=_number("DM_MAX_LINES", "8"),
             # Active system profile (Phase 8): which data/systems/<name>.json the rules engine
             # applies. IM is the first hand-written profile; other systems are other profiles.
             system=os.environ.get("DM_SYSTEM", "imperium_maledictum").strip(),
@@ -433,8 +447,8 @@ class Config:
             clocks=os.environ.get("DM_CLOCKS", "1").strip().lower() in ("1", "true", "yes", "on"),
             npc_router=os.environ.get("DM_NPC_ROUTER", "1").strip().lower()
             in ("1", "true", "yes", "on"),
-            fate_wait_seconds=float(os.environ.get("DM_FATE_WAIT_SECONDS", "20")),
-            roll_batch_wait_seconds=float(os.environ.get("DM_ROLL_BATCH_WAIT_SECONDS", "30")),
+            fate_wait_seconds=_number("DM_FATE_WAIT_SECONDS", "20", float, minimum=0),
+            roll_batch_wait_seconds=_number("DM_ROLL_BATCH_WAIT_SECONDS", "30", float, minimum=0),
             dice_images=os.environ.get("DM_DICE_IMAGES", "1").strip().lower()
             in ("1", "true", "yes", "on"),
             dice_animation=os.environ.get("DM_DICE_ANIMATION", "1").strip().lower()
