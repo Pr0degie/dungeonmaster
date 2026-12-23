@@ -46,11 +46,13 @@ class NpcMemoryMixin:
         if not self._npc_memory:
             return
         try:
-            asyncio.get_running_loop().create_task(
-                self.extract_npc_memories(channel, scene_id)
-            )
+            loop = asyncio.get_running_loop()
         except RuntimeError:  # no running loop (sync/test context) — extraction is best-effort
             log.debug("NPC-memory: no running event loop — extraction skipped")
+            return
+        task = loop.create_task(self.extract_npc_memories(channel, scene_id))
+        self._session_tasks.add(task)  # strong ref — the loop itself keeps only a weak one
+        task.add_done_callback(self._session_tasks.discard)
 
     async def extract_npc_memories(self, channel, scene_id: str, *, include_chekhov: bool = False) -> int:
         """Mine the history since the last extraction for what ``scene_id``'s NPCs would remember

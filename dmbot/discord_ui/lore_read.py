@@ -53,6 +53,7 @@ class LoreReadView(discord.ui.View):
         self._i = 0
         self._speaking = False  # one speak task in flight at a time (the bridge blocks per WAV)
         self._stopped = False
+        self._speak_task: asyncio.Task | None = None  # strong ref — the loop keeps only a weak one
         self._next_btn: discord.ui.Button = discord.ui.Button(
             label="⏭ Weiter vorlesen", style=discord.ButtonStyle.primary
         )
@@ -112,7 +113,7 @@ class LoreReadView(discord.ui.View):
         if self._stopped or self._speaking:
             return  # a running loop re-checks self._i when it finishes; no overlapping audio
         self._speaking = True
-        asyncio.create_task(self._speak_loop())
+        self._speak_task = asyncio.create_task(self._speak_loop())
 
     async def _speak_loop(self) -> None:
         try:
