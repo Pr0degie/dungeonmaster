@@ -192,6 +192,23 @@ jedem Arbeitsschritt. Beide melden ein Gesamtergebnis
 (Fix für ruff: `uv run --with ruff ruff check --select F --fix dmbot tests`). _Zeilenlänge/Style
 (`E*`) bleibt bewusst aus — lange Doc-Zeilen sind Absicht, Re-Export-Shims tragen `# noqa: F401`._
 
+**Ersatz in einer Linux- oder Cloud-Sitzung** (Tobis Entscheidung vom 23.12.2026). `uv run` bricht dort ab: das
+Lock gilt nur für Windows (`[tool.uv] environments` in `pyproject.toml`), also starten weder `dm-check` noch
+`dm-eval` noch der Hook. Stattdessen die beiden Befehle der schnellen Stufe in einem einfachen virtualenv
+mit Python 3.12 **außerhalb** des Repos laufen lassen, vom Repo-Wurzelordner aus:
+
+```
+ruff check --select F dmbot tests
+python -m pytest -q --tb=short
+```
+
+Ins virtualenv gehören `ruff`, `pytest` und die Abhängigkeiten aus `pyproject.toml` ohne die `nvidia-*`-Pakete: die
+drei gepinnten Voice-Pakete exakt, der Rest in den Versionen aus `uv.lock`, `torch`/`torchaudio`/`torchcodec` als
+CPU-Bau von PyPI. `tests/test_adventure.py` überspringt dort einen Test (lokale Abenteuerdaten). Das ist
+**kein** `dm-check`-Urteil: es entsteht kein Merkzettel, und im Bericht steht „ruff + Suite im Ersatz-virtualenv“.
+`dm-check --full` läuft danach auf dem PC, spätestens im Hook beim Push von dort. Zuletzt so gemacht im Repo-Audit
+vom 23.12.2026.
+
 **Merkzettel + pre-push-Hook** (`tools/hooks/pre-push`, aktiv über
 `git config core.hooksPath tools/hooks`): Ist `dm-check` grün, schreibt er den git-Tree-Hash von
 `dmbot/` `tests/` `data/systems/` im Arbeitsbaum (inkl. ungetrackter, nicht ignorierter Dateien)
