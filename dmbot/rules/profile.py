@@ -118,10 +118,6 @@ class SystemProfile:
                     return label
         return None
 
-    def difficulty_names(self) -> list[str]:
-        """Canonical ladder labels, hardest first only by declaration order — for the prompt."""
-        return list(self.difficulty_ladder)
-
     # -- catalog helpers (shared by powers / augmetics / weapons) --------------------------
     # One case-insensitive scan over a {name: value} catalog, so the public lookups below stay
     # identical in shape and behaviour but don't repeat the strip/lower loop.

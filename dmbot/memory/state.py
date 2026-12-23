@@ -548,18 +548,6 @@ class WorldState:
             c.conditions.remove(downed_condition)
         return c
 
-    def add_condition(self, name: str, condition: str) -> Combatant | None:
-        c = self.find(name)
-        if c is not None and condition and condition not in c.conditions:
-            c.conditions.append(condition)
-        return c
-
-    def remove_condition(self, name: str, condition: str) -> Combatant | None:
-        c = self.find(name)
-        if c is not None and condition in c.conditions:
-            c.conditions.remove(condition)
-        return c
-
     def add_or_update_npc(
         self,
         name: str,
