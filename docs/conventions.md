@@ -194,7 +194,7 @@ jedem Arbeitsschritt. Beide melden ein Gesamtergebnis
 
 **Ersatz in einer Linux- oder Cloud-Sitzung** (Tobis Entscheidung vom 23.12.2026). `uv run` bricht dort ab: das
 Lock gilt nur für Windows (`[tool.uv] environments` in `pyproject.toml`), also starten weder `dm-check` noch
-`dm-eval` noch der Hook. Stattdessen die beiden Befehle der schnellen Stufe in einem einfachen virtualenv
+`dm-eval` (ein aktiver Hook würde dort jeden Code-Push abbrechen). Stattdessen die beiden Befehle der schnellen Stufe in einem einfachen virtualenv
 mit Python 3.12 **außerhalb** des Repos laufen lassen, vom Repo-Wurzelordner aus:
 
 ```
@@ -206,7 +206,7 @@ Ins virtualenv gehören `ruff`, `pytest` und die Abhängigkeiten aus `pyproject.
 drei gepinnten Voice-Pakete exakt, der Rest in den Versionen aus `uv.lock`, `torch`/`torchaudio`/`torchcodec` als
 CPU-Bau von PyPI. `tests/test_adventure.py` überspringt dort einen Test (lokale Abenteuerdaten). Das ist
 **kein** `dm-check`-Urteil: es entsteht kein Merkzettel, und im Bericht steht „ruff + Suite im Ersatz-virtualenv“.
-`dm-check --full` läuft danach auf dem PC, spätestens im Hook beim Push von dort. Zuletzt so gemacht im Repo-Audit
+`dm-check --full` muss danach auf dem PC laufen, auch wenn die Cloud-Sitzung schon gepusht hat. Zuletzt so gemacht im Repo-Audit
 vom 23.12.2026.
 
 **Merkzettel + pre-push-Hook** (`tools/hooks/pre-push`, aktiv über
