@@ -62,7 +62,7 @@ dauern beide etwa zehn Minuten.
 | 2 | **Tempo eines Zuges** | `!start`, dann fünf normale gesprochene Züge | fünf Antworten mit Stimme; nach dem Abend stehen fünf `[latency]`-Zeilen im Log |
 | 3a | **Würfelknopf von Haiku** | jemand sagt eine Handlung an, die eine Probe braucht (schleichen, überreden, klettern) | ein 🎲-Knopf mit dem Namen der Figur erscheint |
 | 3b | **Szenenwechsel von selbst** | die Gruppe geht hörbar an einen anderen Ort der Szenenkarte | der Bot meldet den neuen Ort (mit ↩-Knopf) |
-| 3c | **Harter Fakt** | ein NSC übergibt etwas oder die Gruppe nimmt einen Auftrag an | `!fakt` listet ihn danach |
+| 3c | **Harter Fakt** | ein NSC übergibt etwas oder die Gruppe nimmt einen Auftrag an | `!fakt` listet ihn danach, einen Auftrag listet `!quest` |
 | 7b | **Meldet Opus eine erledigte Gelegenheit?** | die Gruppe erledigt sichtbar etwas, das im Panel unter „noch offen" steht | der Punkt verschwindet aus dem Panel, ohne dass jemand klickt |
 | 4 | **Zusammenfassung** | am Ende `!wrap` | `📜 Was bisher geschah:` auf Deutsch, inhaltlich richtig |
 | 9 | **Das Urteil des Tisches** — das eigentliche Gate | jeder Spieler sagt drei Sätze zur Erzählqualität | wörtlich aufgeschrieben, siehe unten |
@@ -511,6 +511,7 @@ Tisch ändert sich dadurch nichts. Das Journal des 14.11. (`history.debug.jsonl`
 | Ein Klassifikator stört | `!automatik fakten aus` bzw. `szene aus` |
 | Falscher Szenenwechsel | ↩-Knopf (eine Minute), sonst `!ort <id>` |
 | Falscher Fakt | `!fakt weg <Text>` |
+| Auftrag erledigt oder falsch eingetragen | `!quest erledigt <Titel>` |
 | Antwort war Müll | `!redo` |
 | Pause | Esc im Bot-Terminal oder ⏸-Knopf |
 

@@ -140,6 +140,7 @@ zurückgestellt, bis das Spielen rund läuft.
 `!ort [id]` / `!szenen` / `!ortmodus verbunden|frei` / `!erledigt <id>` / `!offen <id>` ·
 `!uhr neu|tick|zurück|weg` / `!uhren` · `!zeit [+2h|tag]` / `!frist neu|weg` / `!fristen` ·
 `!fakt` / `!fakt weg <Text>` (harte Fakten sehen und zurücknehmen, D107) ·
+`!quest` / `!quest erledigt <Titel>` (offene Aufträge sehen und schließen, D162) ·
 `!agenda <NSC> "<Ziel>"|weg` / `!agenden` · `!faden neu|erledigt|weg` / `!fäden` ·
 `!npcmem <Name>` · `!rules <frage>` / `!lore [frage|tts]` · `!wrap` ·
 Pause = **Esc** im DMbot-Terminal oder der ⏸-Button (es gibt KEIN `!pause`-Command).

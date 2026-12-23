@@ -52,6 +52,10 @@ FACT_TEXT_MAX = 120
 # out first (they no longer render), then the oldest open ones.
 FACT_CAP = 40
 
+# The same cap for quests: every open one rides in every prompt. Closed quests age out first, then
+# the oldest open ones; the mission never does.
+QUEST_CAP = 40
+
 
 def _validated_fact_text(value: str) -> str | None:
     """The anti-free-text gate every fact writer passes through (golden rule #3, ADR 058 #2).

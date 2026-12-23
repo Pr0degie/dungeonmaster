@@ -33,8 +33,9 @@ alle fünf ändern, worauf du am Bildschirm achtest:
   anlegen (siehe Szene 1).
 - **Harte Fakten.** Übergibt ein NSC etwas, nimmt die Gruppe einen Auftrag an oder gibt jemand
   ein Versprechen, landet das im Weltzustand und steht ab dann in jedem Prompt. `!fakt` listet
-  sie, `!fakt weg <Text>` nimmt einen falschen zurück — **das ist der Knopf, den du brauchst,
-  wenn der Klassifikator Unsinn einträgt.**
+  Gegenstände und Zusagen, `!fakt weg <Text>` nimmt einen falschen zurück — **das ist der Knopf,
+  den du brauchst, wenn der Klassifikator Unsinn einträgt.** Aufträge listet `!quest`,
+  `!quest erledigt <Titel>` schließt einen.
 - **Ein Spieler-Panel im Chat** zeigt Szene, Auftrag, Uhrzeit, Frist und was hier noch offen
   ist. Es aktualisiert sich selbst und verankert sich am Ende des Kanals neu.
 

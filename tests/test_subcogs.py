@@ -9,7 +9,7 @@ import asyncio
 import types
 from pathlib import Path
 
-from dmbot.memory.state import WorldState
+from dmbot.memory.state import WorldState, world_state_summary_de
 from dmbot.rules.scene_flow import MoveTrigger
 from dmbot.voice.scenecog import SceneCog
 from dmbot.voice.lorecog import LoreCog
@@ -208,6 +208,50 @@ def test_fakt_without_a_session_reports_instead_of_crashing() -> None:
     ctx = _Ctx()
     asyncio.run(SceneCog.fakt.callback(_scene_cog(rt), ctx))
     assert any("Keine aktive Sitzung" in m for m in ctx.sent)
+
+
+# --- SceneCog (!quest — closing a job, audit T-08) --------------------------------------------
+
+def _quest_runtime(state: WorldState, ctx: "_Ctx"):
+    rt, flags = _fact_runtime(state)
+
+    async def _send(channel, text, **_kw):
+        ctx.sent.append(text)
+
+    rt._send_with_retry = _send
+    return rt, flags
+
+
+def test_quest_lists_the_open_jobs_with_the_mission_marked() -> None:
+    state = WorldState()
+    state.set_mission("Das Ossarium zurückholen", given_by="Kaad")
+    state.add_quest("Die Ladeliste beschaffen", detail="aus dem Kontor")
+    state.add_quest("Alter Botengang", status="erledigt")
+    ctx = _Ctx()
+    rt, _ = _quest_runtime(state, ctx)
+    asyncio.run(SceneCog.quest.callback(_scene_cog(rt), ctx))
+    joined = "\n".join(ctx.sent)
+    assert "🎯 Das Ossarium zurückholen (von Kaad)" in joined
+    assert "Die Ladeliste beschaffen — aus dem Kontor" in joined
+    assert "Alter Botengang" not in joined and "!quest erledigt" in joined
+
+
+def test_quest_erledigt_takes_the_job_out_of_prompt_and_panel() -> None:
+    state = WorldState()
+    state.add_quest("Die Ladeliste beschaffen")
+    ctx = _Ctx()
+    rt, flags = _quest_runtime(state, ctx)
+    cog = _scene_cog(rt)
+    asyncio.run(SceneCog.quest_erledigt.callback(cog, ctx, text="  die ladeliste beschaffen "))
+    assert state.quests[0].status == "erledigt"
+    assert "Ladeliste" not in world_state_summary_de(state)
+    assert flags == {"persisted": True, "panel": True}
+    assert "Auftrag erledigt" in ctx.sent[-1]
+    flags.clear()
+    asyncio.run(SceneCog.quest_erledigt.callback(cog, ctx, text="Die Ladeliste beschaffen"))
+    assert flags == {} and "Kein offener Auftrag" in ctx.sent[-1]  # closing twice changes nothing
+    asyncio.run(SceneCog.quest_erledigt.callback(cog, ctx, text=""))
+    assert flags == {} and "Nutzung: `!quest erledigt <Titel>`" in ctx.sent[-1]
 
 
 # --- LoreCog (!lore) -----------------------------------------------------------------------

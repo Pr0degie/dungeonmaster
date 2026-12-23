@@ -49,6 +49,7 @@ from .records import (  # noqa: F401
     FACT_TEXT_MAX,
     GROUP_HOLDER,
     NPC_MEMORY_CAP,
+    QUEST_CAP,
     AgendaStep,
     Clock,
     Combatant,
@@ -682,7 +683,8 @@ class WorldState:
     ) -> Quest:
         """Record an accepted job. Re-adding a known title updates it in place (idempotent —
         the post-turn classifier may report the same acceptance twice) and only *fills* the
-        optional provenance fields, so a later, vaguer verdict can't blank a detail."""
+        optional provenance fields, so a later, vaguer verdict can't blank a detail. A new one
+        enforces :data:`QUEST_CAP`."""
         existing = next((q for q in self.quests if q.title.lower() == title.strip().lower()), None)
         target = existing if existing is not None else Quest(title=title.strip())
         target.status = status
@@ -695,8 +697,16 @@ class WorldState:
         elif target.at_minutes is None:
             target.at_minutes = self.time_minutes
         if existing is None:
-            self.quests.append(target)
+            self._append_quest(target)
         return target
+
+    def _append_quest(self, quest: Quest) -> None:
+        """Append and enforce :data:`QUEST_CAP` — closed quests age out first (they no longer
+        render), then the oldest open ones; never the mission or the quest just added."""
+        self.quests.append(quest)
+        while len(self.quests) > QUEST_CAP:
+            old = [q for q in self.quests if q is not quest and not q.is_mission]
+            self.quests.remove(next((q for q in old if q.status != "open"), old[0]))
 
     def set_quest_status(self, title: str, status: str) -> Quest | None:
         q = next((q for q in self.quests if q.title.lower() == title.strip().lower()), None)
@@ -722,17 +732,21 @@ class WorldState:
         """Seed the adventure's objective as a quest (ADR 058 #3) so it is state, not narration.
 
         There is exactly one mission per campaign: re-seeding with a different title *replaces*
-        the old one rather than leaving a stale objective in the prompt. ``None`` for an
-        empty/over-long title (nothing is written)."""
+        the old one rather than leaving a stale objective in the prompt. Re-seeding the same
+        title (every ``!join`` does) keeps its status, so a closed mission stays closed.
+        ``None`` for an empty/over-long title (nothing is written)."""
         clean = _validated_fact_text(title)
         if clean is None:
             log.info("state: rejected a mission — not a label: %r", title)
             return None
         previous = self.mission()
-        if previous is not None and previous.title.lower() != clean.lower():
+        status = "open"
+        if previous is not None and previous.title.lower() == clean.lower():
+            status = previous.status
+        elif previous is not None:
             self.quests.remove(previous)
-        quest = self.add_quest(clean, detail=detail.strip(), given_by=given_by.strip(),
-                               at_minutes=at_minutes)
+        quest = self.add_quest(clean, status=status, detail=detail.strip(),
+                               given_by=given_by.strip(), at_minutes=at_minutes)
         for q in self.quests:
             q.is_mission = q is quest
         return quest
@@ -854,6 +868,11 @@ class WorldState:
             clean = _validated_fact_text(text)
             if clean is None:
                 log.info("state: rejected a quest fact — not a label: %r", text)
+                return None
+            if any(q.status != "open" and q.title.lower() == clean.lower() for q in self.quests):
+                # The table closed it by hand; a verdict on a turn that merely names it must not
+                # put it back into every prompt.
+                log.info("state: quest %r is closed — the verdict does not reopen it", clean)
                 return None
             return self.add_quest(clean, detail=detail.strip(), given_by=by.strip(),
                                   at_minutes=at_minutes)

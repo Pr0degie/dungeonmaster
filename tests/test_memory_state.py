@@ -13,6 +13,7 @@ from dmbot.memory.state import (
     FACT_CAP,
     FACT_TEXT_MAX,
     GROUP_HOLDER,
+    QUEST_CAP,
     Fact,
     Quest,
     WorldState,
@@ -263,6 +264,38 @@ def test_facts_are_capped_and_drop_the_revoked_ones_first() -> None:
         s.give_item(f"Gegenstand {n}")
     assert len(s.facts) == FACT_CAP
     assert all(f.status == "open" for f in s.facts)
+
+
+def test_quests_are_capped_closed_ones_go_first_and_the_mission_stays() -> None:
+    s = WorldState()
+    s.set_mission("Das Ossarium zurückholen")
+    s.add_quest("Alter Botengang")
+    s.set_quest_status("Alter Botengang", "erledigt")
+    for n in range(QUEST_CAP - 1):
+        s.add_quest(f"Auftrag {n}")
+    assert len(s.quests) == QUEST_CAP
+    titles = [q.title for q in s.quests]
+    assert "Alter Botengang" not in titles and "Auftrag 0" in titles  # the closed one went first
+    s.add_quest("Noch einer")
+    titles = [q.title for q in s.quests]
+    assert len(titles) == QUEST_CAP and "Auftrag 0" not in titles  # then the oldest open one
+    assert s.mission() is not None and titles[-1] == "Noch einer"
+
+
+def test_a_closed_quest_is_not_reopened_by_a_classifier_verdict() -> None:
+    s = WorldState()
+    s.record_commitment("quest", text="Die Ladeliste beschaffen", by="Kaad")
+    s.set_quest_status("Die Ladeliste beschaffen", "erledigt")
+    assert s.record_commitment("quest", text="die ladeliste beschaffen", by="Kaad") is None
+    assert [q.status for q in s.quests] == ["erledigt"]
+
+
+def test_a_closed_mission_stays_closed_when_the_next_join_seeds_it_again() -> None:
+    s = WorldState()
+    s.set_mission("Das Ossarium zurückholen")
+    s.set_quest_status("Das Ossarium zurückholen", "erledigt")
+    assert s.set_mission("Das Ossarium zurückholen").status == "erledigt"
+    assert s.set_mission("Die nächste Kampagne").status == "open"
 
 
 def test_mission_is_a_hard_fact_and_the_only_one() -> None:

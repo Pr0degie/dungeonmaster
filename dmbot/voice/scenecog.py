@@ -1,5 +1,5 @@
 """Discord commands for the adventure scene pointer + element flags: !ort/!szenen/!ortmodus,
-!erledigt/!offen (ADR 043), !fakt (ADR 058) and !automatik (the D107 kill switches).
+!erledigt/!offen (ADR 043), !fakt and !quest (ADR 058) and !automatik (the D107 kill switches).
 
 A thin cog split out of DMCog for context-leanness (ADR 039). The commands only
 touch shared state on SessionRuntime (dmbot/runtime.py); the *automatic* <<ORT>> scene change
@@ -214,6 +214,50 @@ class SceneCog(commands.Cog):
         log.info("fact revoked (manual): %s %s -> %s", fact.kind, fact.text, fact.holder)
         kind = _FACT_KINDS_DE.get(fact.kind, fact.kind)
         await ctx.send(f"🗑 Fakt zurückgenommen ({kind}): **{fact.text}**.")
+
+    @commands.group(name="quest", aliases=["quests", "aufträge", "auftraege"],
+                    invoke_without_command=True)
+    async def quest(self, ctx: commands.Context) -> None:
+        """`!quest` — zeigt die offenen Aufträge; `!quest erledigt <Titel>` schließt einen.
+
+        Every open quest rides in every prompt, and the classifier (ADR 058) only ever adds one —
+        closing is the table's call."""
+        state = self._session_state(ctx)
+        if state is None:
+            await ctx.send("Keine aktive Sitzung — erst `!j`.")
+            return
+        quests = [q for q in state.quests if q.status == "open"]
+        if not quests:
+            await ctx.send("Keine offenen Aufträge.")
+            return
+        lines = ["📜 **Offene Aufträge** (🎯 = das Ziel des Abenteuers):"]
+        lines += [f"- {'🎯 ' if q.is_mission else ''}{q.title}"
+                  f"{f' — {q.detail}' if q.detail else ''}{f' (von {q.given_by})' if q.given_by else ''}"
+                  for q in quests]
+        lines.append("Schließen: `!quest erledigt <Titel>` (der Text vor dem Strich).")
+        # The shared send util splits past Discord's 2000 characters — the cap allows 40 titles.
+        await self._rt._send_with_retry(ctx.channel, "\n".join(lines))
+
+    @quest.command(name="erledigt", aliases=["weg"])
+    async def quest_erledigt(self, ctx: commands.Context, *, text: str = "") -> None:
+        """`!quest erledigt <Titel>` — close a quest: done, given up or wrongly recorded. It leaves
+        the prompt with the next turn. Matched on the title, case-insensitively."""
+        state = self._session_state(ctx)
+        if state is None:
+            await ctx.send("Keine aktive Sitzung — erst `!j`.")
+            return
+        title = text.strip()
+        if not title:
+            await ctx.send("Nutzung: `!quest erledigt <Titel>` — `!quest` zeigt die Aufträge.")
+            return
+        if not any(q.status == "open" and q.title.lower() == title.lower() for q in state.quests):
+            await ctx.send(f"Kein offener Auftrag `{title}` — `!quest` zeigt alle.")
+            return
+        quest = state.set_quest_status(title, "erledigt")
+        self._rt._persist_and_refresh(ctx.channel)   # out of the prompt with the next turn
+        await self._rt.update_player_panel()         # the mission's status shows on the panel (D107)
+        log.info("quest closed (manual): %s", quest.title)
+        await ctx.send(f"✅ Auftrag erledigt: **{quest.title}**.")
 
     def _session_state(self, ctx: commands.Context) -> WorldState | None:
         """The world state of the channel this command came from, or None when no session runs."""

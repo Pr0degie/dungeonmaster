@@ -99,3 +99,19 @@ Open, and the first thing to reassess after the next run: whether the table hits
 often enough to justify a second enumeration. If it does, the extension is additive — two more
 enumeration values routed to the existing `take_item` / quest-status writers, which are already
 there.
+
+## Amendment (2026-12-23, D162) — quests are capped and can be closed
+
+Every distinct quest title the classifier returned became an open `Quest`, all of them rode in every
+prompt, and nothing could close one: `!fakt weg` reaches items and promises only, and
+`set_quest_status` had no caller (audit 2026-12-23, T-08). Tobi's decision: cap quests like the
+facts and add a command that closes one.
+
+- `QUEST_CAP` (40, like `FACT_CAP`): closed quests age out first, then the oldest open ones. The
+  mission never ages out.
+- `!quest` lists the open quests, `!quest erledigt <Titel>` closes one (matched like `!fakt weg`:
+  whole label, case-insensitive). It leaves the prompt with the next turn.
+- Closing holds: a later classifier verdict on the same title does not reopen it, and a closed
+  mission stays closed when `!join` seeds it again.
+- The classifier still only adds. Closing is the table's call, as the amendment above decided.
+- Live-unverified.
