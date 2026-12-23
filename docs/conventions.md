@@ -342,11 +342,16 @@ dmbot/          the DM bot
   llm/          the LLMClient seam (ADR 061): client.py (protocol + Ollama client), claude_client.py (Claude over the Agent SDK; tier rule: schema call → Haiku, prose → Opus), failover.py (a failed Claude pauses the game, or falls back loudly to Ollama — `DM_LLM_ON_FAILURE`), preflight.py (check_ollama / check_claude); prompt building + orchestrator's extracted pure helpers (sanitize / echo_guard / director_msgs / stream_assembler, ADR 034; prompt_assembly = system-prompt order owner, ADR 038; consistency = deterministic pre-delivery guard, ADR 045; turn_actions = one action per speaker, D111). Constrained-JSON side calls, all built like roll_router: scene_router (ADR 057), fact_router (ADR 058), npc_router (ADR 062)
   rag/          ingestion + retrieval (the profile bootstrap, Phase 10b, is not built yet)
   memory/       JSON state (state.py = WorldState; records.py = the records it holds — Combatant, Clock, Fact, Quest, …; state_text.py = its German prompt/panel renderings; both re-exported by state, ADR 034) + recaps + gametime.py (pure in-game-time helpers, ADR 048) + chekhov.py (loose-thread list, ADR 050)
-  rules/        engine.py (generic) + combat.py (attack/Warp resolution, ADR 037) + scene_flow.py (exit resolution, flag gate, scene undo — ADR 057) + profile loader (+ tests)  ← deterministic core
+  rules/        engine.py (generic) + combat.py (attack/Warp resolution, ADR 037) + scene_flow.py (exit resolution, flag gate, scene undo — ADR 057) + profile loader  ← deterministic core (tests in tests/)
   discord_ui/   buttons, turn-order view + panel.py (the player panel: scene, mission, time, what is still open) + undo.py (take back an automatic scene change, ADR 057)
   tools/        dev CLIs via [project.scripts]: sync_check (`uv run dm-sync`, D89/D90) + eval_replay (`uv run dm-eval`, golden-transcript regression replay, ADR 046 — goldens in tests/golden/) + dm_check (`uv run dm-check`, ruff F + suite; `--full` adds dm-eval; stamp for the pre-push hook); text_replay (`python -m dmbot.tools.text_replay dry|run|show`, six turns of the 2026-11-14 evening through the narration model with a persona variant — measures turn and sentence length before a persona change goes live; needs `logs/archive/pinned/2026-11-14_d1/debug.log`); logruns (`python -m dmbot.tools.logruns [--path N | --pin N]`, the archived runs)
   orchestrator.py   the DM brain (history + buffer → LLM)
   brain/        DMBrain's per-channel and per-turn records (channel.py: ChannelSession, TurnAnswer, …; re-exported by orchestrator, ADR 034) and its method groups as mixins, one module per concern (ADR 065): pending, opening, side_calls (classifiers, recap, rules answer), generation (one answer through the guards)
+  __main__.py   start: config, logging, LLM preflight, cogs, shutdown
+  config.py     every setting, read from the environment / .env once at start
+  turn_timing.py  one turn's latency record ([latency]) + the context-budget warning
+  gpu_health.py   the latch for CUDA faults (D125): one notice, restart needed
+  shutdown.py   step-wise shutdown + worker threads that may be abandoned (ADR 020)
   bridge.py     HTTP client to Bot A's /speak
   logsetup.py   console (green chat) + file logging
   logarchive.py one run per log file: rotation at start, sandbox archive, archive limit, pinning (logs/archive/runs|sandbox|pinned)
@@ -354,6 +359,8 @@ dmbot/          the DM bot
   dice_assets.py  the throw GIFs stored once in a Discord channel, clicks point at them (ADR 064)
   ready_sound.py  the pop when the bot has logged in (D130)
 data/           committed seed/reference: systems/ (profiles), lore/ + rules_de/ (curated DE setting/rules), party/ (party JSONs), sessions/_example + the live channel's characters.json, adventures/debug-kampagne/ (the gate-run test campaign — original content). Generated/local (git-ignored — see the .gitignore allowlist): pdfs/ (RAG sources), the other adventures/ compendia (scene cards, bought-book derivatives), sessions/<id>/ state+recaps, vectordb/ (rag.db)
-prompts/        dm_core_de.md (generic GM persona) + campaign_tone_de.md (campaign overlay)  — GERMAN, game content
-docs/           decisions/ (ADRs), plans/ (specs written before a build round + the findings they rest on), lessons/ (recurring corrections; README = the skimmed index), how-to-*.html + character-creation-prompt.md (player guides), speech-mode-comparison.md (the at-the-table A/B for the delivery modes). SETUP.md lives in the repo root.
+prompts/        dm_core_de.md (generic GM persona) + campaign_tone_de.md (campaign overlay) + the two extractor prompts chekhov_extract_de.md (loose threads, ADR 050) and npc_memory_extract_de.md (NPC memory, ADR 044)  — GERMAN, game content
+tests/          the test suite; golden/ = the goldens for dm-eval, fakes.py = the shared doubles
+tools/          offline helpers and one-offs (PDF → Markdown, dice renderer, RAG calibration, STT diagnosis) + hooks/pre-push
+docs/           decisions/ (ADRs), plans/ (specs written before a build round + the findings they rest on), lessons/ (recurring corrections; README = the skimmed index), verstehen/ (ten German chapters that explain the bot to a reader), how-to-*.html + character-creation-prompt.md (player guides), speech-mode-comparison.md (the at-the-table A/B for the delivery modes). SETUP.md lives in the repo root.
 ```

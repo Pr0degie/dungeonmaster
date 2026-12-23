@@ -765,17 +765,22 @@ the contract in §3. Do not create a `bot_a_bridge/` folder here.
 ```
 cogitator/                 # = the DMbot repo
 ├── dmbot/                 # the DM bot
-│   ├── voice/             # recv, resample, VAD + the Discord cogs (voicecog/dicecog/dmcog + scenecog/lorecog/npccog split off in ADR 039) + dice/ (DiceCog's method groups as mixins, ADR 065: routing, damage, manifest) + delivery.py (turn-delivery pipeline, ADR 035)
+│   ├── voice/             # recv, resample, VAD + the Discord cogs (voicecog/dicecog/dmcog + scenecog/lorecog/npccog split off in ADR 039, clockcog/timecog/chekhovcog from ADR 047/048/050) + dice/ (DiceCog's method groups as mixins, ADR 065: routing, damage, manifest) + delivery.py (turn-delivery pipeline, ADR 035)
 │   ├── stt/               # faster-whisper wrapper
 │   ├── tts/               # piper + xtts (Coqui XTTS v2) wrappers
 │   ├── llm/               # LLMClient seam: Ollama client, Claude client, failover; prompt building
 │   ├── rag/               # ingestion + retrieval (the profile bootstrap, Phase 10b, is not built yet)
 │   ├── memory/            # JSON state + recaps
-│   ├── rules/             # engine.py + combat.py (attack/Warp resolution, ADR 037) + profile loader (+ tests)  ← deterministic core
+│   ├── rules/             # engine.py + combat.py (attack/Warp resolution, ADR 037) + profile loader  ← deterministic core
 │   ├── discord_ui/        # buttons, turn-order view
 │   ├── orchestrator.py    # the DM brain (history + buffer → LLM)
 │   ├── brain/             # DMBrain's records (channel.py, re-exported by orchestrator, ADR 034) and its method groups as mixins (ADR 065): pending, opening, side_calls, generation
 │   ├── session/           # SessionRuntime's method groups as mixins (ADR 065): ingest, clocks, npcs, panels, persistence, seeding, scenes
+│   ├── tools/             # dev CLIs: dm-check, dm-eval, dm-sync, logruns, text_replay
+│   ├── config.py          # every setting, read from the environment / .env
+│   ├── bridge.py          # HTTP client to Bot A (§3)
+│   ├── turn_timing.py, gpu_health.py, shutdown.py, logsetup.py, logarchive.py   # latency record, CUDA latch, teardown, logs
+│   ├── dice_images.py, dice_assets.py, ready_sound.py   # presentation only
 │   └── runtime.py         # SessionRuntime — shared session state/services, injected into the cogs (ADR 029)
 ├── data/
 │   ├── systems/           # system profiles, e.g. imperium_maledictum.json (§9)
@@ -784,9 +789,14 @@ cogitator/                 # = the DMbot repo
 │   └── vectordb/          # vector store
 ├── prompts/
 │   ├── dm_core_de.md      # generic GM persona (GERMAN — game content)
-│   └── campaign_tone_de.md # current campaign's tone/setting overlay (GERMAN)
+│   ├── campaign_tone_de.md # current campaign's tone/setting overlay (GERMAN)
+│   ├── chekhov_extract_de.md     # extractor prompt: loose threads (ADR 050)
+│   └── npc_memory_extract_de.md  # extractor prompt: NPC memory (ADR 044)
+├── tests/                 # the suite; golden/ = the goldens for dm-eval
+├── tools/                 # offline helpers (PDF → Markdown, dice renderer, …) + hooks/pre-push
 ├── docs/
-│   └── decisions/         # ADRs
+│   ├── decisions/         # ADRs
+│   └── verstehen/         # German chapters that explain the bot to a reader
 ├── SETUP.md               # install · run · external prerequisites · fresh-machine checklist
 ├── CLAUDE.md
 ├── roadmap.md
