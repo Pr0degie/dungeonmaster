@@ -316,7 +316,8 @@ The pipeline doesn't lie about itself — but real-time audio and foreign libs d
   (login fine, one model FAILED) is a typo in `CLAUDE_MODEL_NARRATION` / `CLAUDE_MODEL_AUX`.
 - **RAG hallucinating?** Look at a real extracted PDF chunk — probably layout garbage.
 - **No sound despite correct code (Windows)?** Is the Opus DLL loaded for discord.py voice?
-- **faster-whisper won't start (Windows)?** Are the cuDNN/cuBLAS DLLs on the `PATH`?
+- **faster-whisper won't start (Windows)?** Are the three `nvidia-*-cu12` wheels installed (`uv sync`)?
+  `stt/transcriber.py` loads their DLLs itself, no `PATH` entry needed; the log names a DLL it could not preload.
 - **`FileNotFoundError` for the WAV?** `/tmp` hardcoded instead of `tempfile.gettempdir()` — Windows has no `/tmp`.
 
 ## Style

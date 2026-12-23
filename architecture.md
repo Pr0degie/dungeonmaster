@@ -61,7 +61,8 @@ audio on someone else's hardware).
 > **Runtime environment: Windows.** Both bots and the whole pipeline run on Windows.
 > A few consequences must be respected in code (see §11): no `/tmp` (use the OS temp
 > dir via `tempfile.gettempdir()`), the Opus DLL for discord.py voice, and
-> cuDNN/cuBLAS DLLs on the `PATH` for faster-whisper on the GPU. uv, Ollama, Piper and
+> the cuDNN/cuBLAS DLLs for faster-whisper on the GPU (from the NVIDIA wheels, loaded in code, no `PATH`
+> entry, §3). uv, Ollama, Piper and
 > faster-whisper all run natively on Windows.
 
 ### Later upgrade — LLM onto the stronger card
@@ -749,9 +750,9 @@ fixed the markers.
 - **Windows specifics:** (a) **no `/tmp`** — build WAV paths via `tempfile.gettempdir()`,
   never hardcoded. (b) **Opus DLL** — discord.py voice (send *and* receive) needs libopus;
   on Windows you may have to ship the DLL and call `discord.opus.load_opus(...)`
-  explicitly. (c) **faster-whisper on GPU** — cuDNN/cuBLAS DLLs must be on the `PATH`
-  (or next to the .exe / in the working dir), otherwise CTranslate2 will not start;
-  classic Windows stumbling block.
+  explicitly. (c) **faster-whisper on GPU** — CTranslate2 needs the cuDNN/cuBLAS/cudart
+  DLLs; `stt/transcriber.py` registers and preloads them from the `nvidia-*-cu12` wheels before it
+  imports faster-whisper, so nothing has to be on the `PATH`. Without the wheels it falls back to CPU int8.
 
 ---
 
