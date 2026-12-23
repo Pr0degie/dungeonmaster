@@ -28,7 +28,7 @@ from ..voice.preflight import (  # noqa: E402 — torch-free; the shared speaker
     speaker_problem,
 )
 from .textsplit import chunk_text, normalize_for_tts  # noqa: E402
-from .wavio import concat_wavs, write_silent_wav  # noqa: E402
+from .wavio import concat_wavs, temp_wav, write_silent_wav  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -167,29 +167,33 @@ class XttsTTS:
         German) — each chunk is synthesised separately and the WAVs are concatenated. XTTS's own
         sentence splitter is disabled (``_SYNTH_KWARGS``) so it renders our clean chunks as-is
         instead of re-tokenising them into punctuation fragments it then babbles on."""
-        fd, path = tempfile.mkstemp(prefix="dm_tts_", suffix=".wav")
-        os.close(fd)
+        with temp_wav() as path:
+            self._synthesize_to(path, text)
+        return path
+
+    def _synthesize_to(self, path: str, text: str) -> None:
+        """Render ``text`` into the WAV at ``path``."""
         # speech-only cleanup, then split for XTTS's char limit (and at commas of long sentences)
         chunks = chunk_text(normalize_for_tts(text), comma_split=_COMMA_SPLIT)
         if not chunks:  # nothing speakable (emoji-/punctuation-only) → silence, never feed XTTS junk
             write_silent_wav(path, 24000)  # XTTS's 24 kHz mono output format
-            return path
+            return
         if len(chunks) <= 1:
             self._tts.tts_to_file(
                 text=chunks[0], speaker=self._speaker, language=self._language, file_path=path,
                 **_SYNTH_KWARGS,
             )
-            return path
+            return
         parts: list[str] = []
         try:
             for chunk in chunks:
                 cfd, cpath = tempfile.mkstemp(prefix="dm_tts_part_", suffix=".wav")
                 os.close(cfd)
+                parts.append(cpath)  # before the synthesis: a failed one must be removed too
                 self._tts.tts_to_file(
                     text=chunk, speaker=self._speaker, language=self._language, file_path=cpath,
                     **_SYNTH_KWARGS,
                 )
-                parts.append(cpath)
             _concat_wavs(parts, path)
         finally:
             for part in parts:
@@ -197,4 +201,3 @@ class XttsTTS:
                     os.remove(part)
                 except OSError:
                     pass
-        return path

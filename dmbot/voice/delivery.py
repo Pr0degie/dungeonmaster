@@ -170,7 +170,7 @@ class DeliveryPipeline:
             # Daemon thread, not asyncio.to_thread: a GPU synth in flight at Ctrl+C must not
             # join-block shutdown (the WAV is moot once we're quitting). See dmbot/shutdown.py.
             # _synthesize waits for the boot-time TTS preload inside the thread (never the loop).
-            wav = await to_daemon_thread(self._synthesize, text)
+            wav = await to_daemon_thread(self._synthesize, text, on_abandoned=_safe_remove)
             if wav is None:
                 return False
             tts_ms = round((time.perf_counter() - t0) * 1000)
@@ -708,7 +708,7 @@ class DeliveryPipeline:
                     # Daemon thread (see dmbot/shutdown.py): a streamed-sentence synth in flight
                     # at Ctrl+C is abandoned, never join-blocking the shutdown. _synthesize waits
                     # for the boot-time TTS preload inside the thread (never the event loop).
-                    wav = await to_daemon_thread(self._synthesize, text)
+                    wav = await to_daemon_thread(self._synthesize, text, on_abandoned=_safe_remove)
                     if wav is None:
                         continue
                 except Exception as exc:
@@ -719,7 +719,11 @@ class DeliveryPipeline:
                 dur = _wav_duration_s(wav)
                 if dur is not None:
                     timing.wav_s = (timing.wav_s or 0.0) + dur
-                await wav_q.put(wav)
+                try:
+                    await wav_q.put(wav)
+                except asyncio.CancelledError:
+                    _safe_remove(wav)  # cancelled while the full queue made it wait
+                    raise
 
         async def _play_one(wav: str) -> None:
             if before is not None and not before.is_set():
@@ -873,7 +877,7 @@ class DeliveryPipeline:
                 log.info("🧩 Satz %d/%d: %s", i, len(sentences), speech)
                 try:
                     t0 = time.perf_counter()
-                    wav = await to_daemon_thread(self._synthesize, speech)
+                    wav = await to_daemon_thread(self._synthesize, speech, on_abandoned=_safe_remove)
                 except Exception as exc:
                     gpu_health.log_failure(log, exc, "Sprachausgabe",
                                            "TTS synthesis failed (seamless sentence) — skipping it")

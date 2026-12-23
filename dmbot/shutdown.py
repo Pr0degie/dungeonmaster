@@ -130,19 +130,30 @@ def inflight_daemon_threads() -> int:
         return _inflight
 
 
-async def to_daemon_thread(fn: Callable[..., Any], /, *args: Any) -> Any:
+async def to_daemon_thread(
+    fn: Callable[..., Any], /, *args: Any, on_abandoned: Callable[[Any], None] | None = None
+) -> Any:
     """Run ``fn(*args)`` on a daemon thread and await its result.
 
     Unlike ``asyncio.to_thread`` (default executor, non-daemon threads the interpreter joins
     at exit), the thread is abandoned when the process quits — so an in-flight call can never
     delay shutdown. Only for work whose result is worthless once we're exiting.
+
+    ``on_abandoned`` gets the result when nobody is left to receive it (the awaiting task was
+    cancelled while the thread ran on) — for a result that owns something, like a temp file.
     """
     global _inflight
+
+    def _abandon(result: Any) -> None:
+        if on_abandoned is not None and result is not None:
+            on_abandoned(result)
+
     loop = asyncio.get_running_loop()
     fut: asyncio.Future = loop.create_future()
 
     def _set(result: Any = None, exc: BaseException | None = None) -> None:
         if fut.cancelled():
+            _abandon(result)
             return
         if exc is not None:
             fut.set_exception(exc)
@@ -163,12 +174,18 @@ async def to_daemon_thread(fn: Callable[..., Any], /, *args: Any) -> Any:
         try:
             loop.call_soon_threadsafe(_set, *outcome)
         except RuntimeError:
-            pass  # loop already closed (process exiting) — the result is moot
+            _abandon(outcome[0])  # loop already closed (process exiting) — the result is moot
 
     with _inflight_lock:
         _inflight += 1
     threading.Thread(target=_run, daemon=True, name="dm-daemon-worker").start()
-    return await fut
+    try:
+        return await fut
+    except asyncio.CancelledError:
+        # Cancelled in the moment between the result's arrival and this task's wake-up.
+        if fut.done() and not fut.cancelled() and fut.exception() is None:
+            _abandon(fut.result())
+        raise
 
 
 VOICE_DISCONNECT_TIMEOUT = 2.0  # s — bound discord.py's post-leave confirmation wait at exit

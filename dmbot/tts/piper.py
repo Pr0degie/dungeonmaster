@@ -13,14 +13,13 @@ from __future__ import annotations
 
 import logging
 import os
-import tempfile
 import wave
 from pathlib import Path
 
 from piper import PiperVoice
 
 from .textsplit import has_speakable_content, normalize_for_tts
-from .wavio import write_silent_wav
+from .wavio import temp_wav, write_silent_wav
 
 log = logging.getLogger(__name__)
 
@@ -50,12 +49,11 @@ class PiperTTS:
 
         The caller is responsible for deleting the file once Bot A has played it.
         """
-        fd, path = tempfile.mkstemp(prefix="dm_tts_", suffix=".wav")
-        os.close(fd)
-        cleaned = normalize_for_tts(text)  # speech-only punctuation cleanup (whitelist)
-        if has_speakable_content(cleaned):
-            with wave.open(path, "wb") as wav_file:
-                self._voice.synthesize_wav(cleaned, wav_file)
-        else:  # emoji-/punctuation-only → write a touch of silence, don't synthesise junk
-            write_silent_wav(path, 22050)
+        with temp_wav() as path:
+            cleaned = normalize_for_tts(text)  # speech-only punctuation cleanup (whitelist)
+            if has_speakable_content(cleaned):
+                with wave.open(path, "wb") as wav_file:
+                    self._voice.synthesize_wav(cleaned, wav_file)
+            else:  # emoji-/punctuation-only → write a touch of silence, don't synthesise junk
+                write_silent_wav(path, 22050)
         return path

@@ -8,7 +8,27 @@ only in sample rate, so the writer lives here and each passes its own framerate.
 
 from __future__ import annotations
 
+import os
+import tempfile
 import wave
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+
+@contextmanager
+def temp_wav(prefix: str = "dm_tts_") -> Iterator[str]:
+    """The path of a fresh temp WAV to fill. It is the caller's to delete once the block is
+    through; if the block raises, the file is removed here — nobody else knows its path."""
+    fd, path = tempfile.mkstemp(prefix=prefix, suffix=".wav")
+    os.close(fd)
+    try:
+        yield path
+    except BaseException:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        raise
 
 
 def write_silent_wav(path: str, framerate: int, duration_s: float = 0.2) -> None:
