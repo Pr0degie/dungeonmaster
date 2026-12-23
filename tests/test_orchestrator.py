@@ -10,8 +10,10 @@ Two playability levers, both deterministic and unit-testable:
 from __future__ import annotations
 
 import asyncio
+from dataclasses import asdict
 
 from dmbot.orchestrator import (
+    ChannelSession,
     DMBrain,
     _ROLE_LABELS,
     _sanitize,
@@ -388,3 +390,17 @@ def test_a_results_only_turn_leaves_no_actions_for_the_router() -> None:
     asyncio.run(brain.respond(ch))
     assert brain.last_actions(ch) == []
     assert brain.last_action(ch) is None
+
+
+def test_reset_leaves_a_clean_session() -> None:
+    """Audit T-10: every field is back at its default, except the turn counter — a turn still in
+    flight across a ``!leave`` must stay older than the next session's turns."""
+    brain = DMBrain(_FakeClient())
+    brain.set_known_speakers(1, ["Seskin"])
+    brain.add_player_line(1, "Seskin", "Ich öffne die Tür.")
+    asyncio.run(brain.respond(1))
+    brain._session(1).tests_narrator = "claude"
+    brain.reset(1)
+    left, fresh = asdict(brain._session(1)), asdict(ChannelSession())
+    assert left.pop("turn_seq") == 1 and fresh.pop("turn_seq") == 0
+    assert left == fresh

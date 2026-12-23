@@ -605,8 +605,8 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
     def reset(self, channel_id: int) -> None:
         """Forget a channel's history and pending lines (e.g. new session)."""
         # Reset in place, field by field: the session object stays, so a line the STT thread
-        # buffers during the reset lands in the new buffer. ``known_speakers`` and the replay
-        # capture are deliberately not touched — they never were.
+        # buffers during the reset lands in the new buffer. Only ``turn_seq`` keeps counting: a turn
+        # still in flight that is put aside later must sort before the next session's turns.
         session = self._session(channel_id)
         with self._lock:
             session.buffer = []
@@ -626,6 +626,10 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
         session.adventure_block = ""
         session.npc_memory_block = ""
         session.rag_block = ""
+        session.known_speakers = []  # !join sets them again
+        session.tests_narrator = None
+        session.replay_turn = None
+        session.replay_gen = None
 
     async def aclose(self) -> None:
         await self._client.aclose()

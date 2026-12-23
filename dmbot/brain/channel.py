@@ -125,7 +125,7 @@ class ChannelSession:
     # Every character + player name at the table (CharacterStore.speaker_labels). They join the
     # turn's own speakers as cut-labels + stop sequences, so a puppeted "Seskin: …"/"Pr0degie: …"
     # script the model tacks on is truncated — the deterministic guard behind the persona's
-    # no-puppeting rule (the live fix; nemo ignores the soft rule). Survives :meth:`DMBrain.reset`.
+    # no-puppeting rule (the live fix; nemo ignores the soft rule).
     known_speakers: list[str] = field(default_factory=list)
     # Memory (Phase 9): the stored session recap + a compact world-state block, injected into the
     # system prompt after the persona (docs/conventions.md order: core → tone → recap → JSON state →
@@ -155,7 +155,7 @@ class ChannelSession:
     # Replay capture (ADR 046): the structured input of the turn in flight (player lines +
     # drained dice-result lines, set by _prepare_turn/_prepare_opening) and the generation side
     # (the kept answer's raw LLM text + the markers it queued). Drained into the history autosave
-    # by take_replay_turn; the eval harness (dm-eval) replays them. Survive :meth:`DMBrain.reset`.
+    # by take_replay_turn; the eval harness (dm-eval) replays them.
     replay_turn: dict | None = None
     replay_gen: dict | None = None
 
