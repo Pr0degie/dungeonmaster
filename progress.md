@@ -61,6 +61,9 @@ gelaufen: `dm-eval`, nichts am Tisch.
 - **Das Satzende bleibt beim Loslassen des Mikro-Knopfs dran** (B-04): ein erzwungener Schnitt (Knopf, Pause,
   `!leave`) hat pauschal rund 400 ms vom Ende abgeschnitten, auch wenn dort gesprochen wurde. Vier Tests.
   Live-unverifiziert.
+- **Doku an den Code angeglichen:** `SETUP.md`/`README.md` nannten Ollama als Ersatz bei Claude-Ausfall (Standard
+  ist die Pause), Parteinamen und Standard-Party; `architecture.md` §6/§7 (Registrierung, Auto-Recap);
+  `.env.example` um vier Schalter ergänzt (`DM_SPEECH_*`, `DM_SESSION_MEMORY`); Kleineres in der Audit-Datei.
 
 **`dm-check` in zwei Stufen, Hook beim Push (2026-12-08, D158).** `uv run dm-check` läuft jetzt ohne
 `dm-eval` (ruff + Suite), `uv run dm-check --full` mit. Der Merkzettel trägt die Stufe; `tools/hooks/pre-commit`

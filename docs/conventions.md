@@ -260,7 +260,7 @@ hier (ich schlage `/simplify` vor, wenn ein Batch die Trigger trifft)._
   aux …: OK` line; a failure is one ERROR line whose wording depends on the cause; `!backend` shows which side answered and `!backend
   claude|ollama|auto` pins or releases it for the session. The `[latency]` line gains
   `spawn=…ms cache=…` and `cut` on a truncated answer.
-- **`[classifier]` log line (both backends):** every side call logs `[classifier] roll|scene|fact
+- **`[classifier]` log line (both backends):** every side call logs `[classifier] roll|scene|fact|npcs
   <N>ms → <verdict>` from `DMBrain` — the wall time of the whole call, so „how long until the
   dice button" is a grep, not a stopwatch.
 - **`[aux]` log line (Claude backend only):** every completed schema call logs `[aux] <model>
@@ -320,7 +320,7 @@ dmbot/          the DM bot
   stt/          faster-whisper wrapper + segments.py (pure hallucination guard: confidence thresholds AND the outro-phrase blocklist, D114)
   tts/          piper + xtts (Coqui XTTS v2) wrappers
   llm/          the LLMClient seam (ADR 061): client.py (protocol + Ollama client), claude_client.py (Claude over the Agent SDK; tier rule: schema call → Haiku, prose → Opus), failover.py (a failed Claude pauses the game, or falls back loudly to Ollama — `DM_LLM_ON_FAILURE`), preflight.py (check_ollama / check_claude); prompt building + orchestrator's extracted pure helpers (sanitize / echo_guard / director_msgs / stream_assembler, ADR 034; prompt_assembly = system-prompt order owner, ADR 038; consistency = deterministic pre-delivery guard, ADR 045; turn_actions = one action per speaker, D111). Constrained-JSON side calls, all built like roll_router: scene_router (ADR 057), fact_router (ADR 058), npc_router (ADR 062)
-  rag/          ingestion + retrieval + profile bootstrap
+  rag/          ingestion + retrieval (the profile bootstrap, Phase 10b, is not built yet)
   memory/       JSON state (state.py = WorldState; records.py = the records it holds — Combatant, Clock, Fact, Quest, …; state_text.py = its German prompt/panel renderings; both re-exported by state, ADR 034) + recaps + gametime.py (pure in-game-time helpers, ADR 048) + chekhov.py (loose-thread list, ADR 050)
   rules/        engine.py (generic) + combat.py (attack/Warp resolution, ADR 037) + scene_flow.py (exit resolution, flag gate, scene undo — ADR 057) + profile loader (+ tests)  ← deterministic core
   discord_ui/   buttons, turn-order view + panel.py (the player panel: scene, mission, time, what is still open) + undo.py (take back an automatic scene change, ADR 057)

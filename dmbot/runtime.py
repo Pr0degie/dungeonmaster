@@ -144,7 +144,7 @@ class SessionRuntime(SessionIngestMixin, ClocksMixin, NpcMemoryMixin, PanelsMixi
     state-mutating helpers (``_persist_and_refresh``, ``_set_scene`` — from the ``dmbot/session/``
     mixins — and ``_load_*``) and the STT/VAD callbacks (the transcriber is built here with
     ``_on_transcript``; ``!join`` wires the VadSink to ``_on_utterance``). Cross-cog flow goes
-    through the six registered hooks at the end of ``__init__`` — no cog looks up another cog.
+    through the seven registered hooks at the end of ``__init__`` — no cog looks up another cog.
     Phase 10b (profile bootstrap, ADR 005) will hang off this object too.
     """
 

@@ -4,8 +4,8 @@
 Discord**, in **German**. You talk; it listens, thinks, and answers aloud in character. It is
 **system-agnostic** — load a ruleset/adventure as PDFs and it learns the setting (RAG) and the
 mechanics (a per-system profile). Everything runs **locally** by default; an optional Claude backend over your own
-subscription (never an API key) can take over the narration, with the local model as its
-loud fallback (ADR 061).
+subscription (never an API key) can take over the narration; when it fails the game pauses, or —
+if configured — the local model takes over loudly (`DM_LLM_ON_FAILURE`, ADR 061).
 
 First campaign: **Warhammer 40,000 / Imperium Maledictum** in Dan Abnett's *Eisenhorn*
 grimdark tone — but that's just the first profile + tone overlay, not baked into the DM.
@@ -52,7 +52,8 @@ validates and applies (full design in [`architecture.md`](architecture.md)):
 - **NPC agendas** — important NPCs pursue their goal *between* scenes, so the smuggler you
   betrayed isn't sitting quietly in his bar next visit.
 - **Consistency guard** — a deterministic pre-delivery check: dead or absent NPCs get no spoken
-  lines; a violation triggers one regeneration with a concrete correction.
+  lines; a violation triggers one regeneration with a concrete correction (on the batch path; with
+  streaming on — the default — the text is complete only after it was spoken, so it is logged only).
 - **Consequence clocks** — visible Blades-style progress clocks („Arbites-Ermittlung 3/6") the
   DM can tick; a full clock injects its consequence into the next turn.
 - **In-game time & deadlines** — a code-owned clock with day phases; deadlines expire on
@@ -168,7 +169,7 @@ Prefix is `!`. Type them in any text channel the bot can read.
 | `!test <skill> [difficulty] [für name]` | request a test → posts a 🎲 button; the engine rolls + resolves it (`!test Wahrnehmung Schwer für Tobi`) |
 | `!turn` / `!order` | show / rotate the turn order ("whose turn"), seeded from the voice channel |
 | `!rules` / `!regeln` | show the active system's essential rules as a paged embed (◀/▶ to flip pages) |
-| `!lore [topic\|frage]` / `!hintergrund` | Weltwissen: no arg / topic → paged rundown (`!lore chaos`); a question → the matching compendium sections (`!lore wer ist der Imperator?`); read-only, never spoken |
+| `!lore [topic\|frage]` / `!hintergrund` | Weltwissen: no arg / topic → paged rundown (`!lore chaos`); a question → the matching compendium sections (`!lore wer ist der Imperator?`); read-only, not spoken — `!lore tts [topic]` reads a topic aloud section by section |
 | `!say <text>` | speak arbitrary text aloud — a TTS + bridge smoke test |
 | `!voice [name]` | switch the XTTS speaker (no name → show current); only with `TTS_ENGINE=xtts` |
 | `!voices` | list the XTTS built-in speakers; only with `TTS_ENGINE=xtts` |

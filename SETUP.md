@@ -64,11 +64,11 @@ optional, sensible defaults):
 | `DISCORD_TOKEN_DMBOT` | — | **required** |
 | `BOT_A_USER_ID` | — | Bot A's user-ID; filtered from voice (feedback layer 1) |
 | `OLLAMA_HOST` / `OLLAMA_MODEL` | `127.0.0.1:11434` / `mistral-nemo` | LLM host + model |
-| `DM_LLM_BACKEND` | `ollama` | `claude` = Opus/Haiku over your own subscription with Ollama as the loud fallback (§B10). Anything else is a config error at boot |
+| `DM_LLM_BACKEND` | `ollama` | `claude` = Opus/Haiku over your own subscription (§B10); when Claude fails the game pauses (`DM_LLM_ON_FAILURE=pause`, default) or Ollama takes over loudly (`fallback`). Anything else is a config error at boot |
 | `CLAUDE_MODEL_NARRATION` / `CLAUDE_MODEL_AUX` | `opus` / `haiku` | prose model / model for the schema-constrained side calls; both are pinged at boot |
 | `WHISPER_MODEL` / `WHISPER_DEVICE` / `WHISPER_COMPUTE` | `medium` / `cuda` / `float16` | STT; use `cpu`/`int8` to free GPU VRAM |
 | `TTS_ENGINE` | `xtts` | Coqui XTTS v2 (58 voices + cloning) — the default; set `piper` for the fast, lean fallback voice |
-| `TTS_SPEAKER` / `TTS_DEVICE` | *Dionisio Schuyler* / `cuda` | XTTS speaker + device (`cuda` = GPU, the default; set `cpu` on a tight 12 GB card. Load-time auto-falls back to CPU) |
+| `TTS_SPEAKER` / `TTS_DEVICE` | *Dionisio Schuyler* / `cuda` | XTTS speaker + device (`cuda` = GPU, what `.env.example` ships; with the variable unset the code default is `cpu`. Set `cpu` on a tight 12 GB card. Load-time auto-falls back to CPU) |
 | `DM_BRIDGE_HOST` / `DM_BRIDGE_PORT` | `127.0.0.1` / `8765` | Bot A's `/speak` bridge |
 | `DM_ADVENTURE` | — | scene-card adventure to load (e.g. `chemical_burn`); unset → no adventure |
 | `DM_LOG_FILE` | off | `1` records a run to `logs/terminal.log` + `logs/debug.log` |
@@ -102,7 +102,8 @@ lists the runs, `--path N` prints one's folder, `--pin N [--name …]` keeps it 
   (`TTS_DEVICE=cuda`); check `ollama ps` (nemo should be 100 % GPU) and `nvidia-smi`. Long-term:
   Ollama on a second GPU via Tailscale (ADR 002).
 - **`Claude preflight FAILED` at boot, or a ⚠ line in the chat:** see §B10 „If it does not
-  work". The bot keeps answering from Ollama meanwhile.
+  work". With the default `DM_LLM_ON_FAILURE=pause` the game waits (⏸) until Claude answers again;
+  only in the `fallback` position does the bot keep answering from Ollama meanwhile.
 - **No sound:** are **both** bots in the voice channel? Is ffmpeg available to Bot A?
 - **Garbage transcript:** suspect the sample rate (must be 16 kHz mono) before the model.
 - **XTTS won't load (it's the default):** it needs torch/torchaudio/torchcodec + `transformers<5`;
@@ -224,9 +225,10 @@ D16). Check the items off.
 The dice engine, `!test` and the unit tests run against an **example party**
 (`data/sessions/_example/characters.json`). To play with real characters and correct rolls:
 - [x] **The live circlejerk party is in the repo** — `data/sessions/1343673766487654464/characters.json`
-      (Fridolin / Gellicus / Rektalus), tracked, comes with the clone. Playing that channel →
+      (Fridolin / Gellicus / Rektalus / Rene), tracked, comes with the clone. Playing that channel →
       nothing to do. **Different channel id?** Copy the file into the folder with *your* voice
-      channel's id (`data/sessions/<id>/characters.json`), else the example fallback applies. Fill
+      channel's id (`data/sessions/<id>/characters.json`), else the committed default party applies
+      (`data/sessions/_default/`, `DM_DEFAULT_PARTY` — the same four characters, ADR 040). Fill
       each character's `characteristics`, `skills` (the values the engine rolls against),
       `wounds`/`max_wounds`, and the `aliases` map (Discord display name → character name, e.g.
       `"SezBoss69": "Seskin"` — this fixes the model confusing player/character names). The channel
@@ -276,7 +278,8 @@ another machine** for what to copy first). What git carries with the clone: the 
 
 Lets Claude narrate (Opus) and classify (Haiku) over **your own Claude subscription**. No API
 key is involved, and none may be set. Ollama stays installed and running: it embeds for RAG
-and answers whenever Claude does not. Do all of this **on the Windows machine that runs the
+and is the way back when Claude does not answer (`!backend ollama`, or the `fallback` position of
+`DM_LLM_ON_FAILURE`; in the default `pause` position the game waits instead). Do all of this **on the Windows machine that runs the
 bot**, as the Windows user that starts it — the agent cannot do it for you.
 
 - [ ] **Install Claude Code natively** — in PowerShell:
@@ -295,7 +298,8 @@ bot**, as the Windows user that starts it — the agent cannot do it for you.
 - [ ] **No `ANTHROPIC_API_KEY`.** `echo %ANTHROPIC_API_KEY%` must print the name back
       (= unset), and `.env` must not contain it. The CLI ranks a key above the subscription
       login and would **bill the API per token** without saying so. DMbot therefore refuses to
-      use the Claude backend while the variable is set and answers from Ollama instead
+      use the Claude backend while the variable is set: the game pauses at the first DM turn
+      (default `DM_LLM_ON_FAILURE=pause`; in the `fallback` position it answers from Ollama instead)
       (`CLAUDE_ALLOW_API_KEY=1` overrides — only if you really mean it). Check the Windows user
       and system environment variables too, not only the current shell.
 - [ ] **Switch it on** in `.env`: `DM_LLM_BACKEND=claude`. On a 12 GB card also set
@@ -317,7 +321,9 @@ bot**, as the Windows user that starts it — the agent cannot do it for you.
 | `Claude preflight FAILED — narration …: FAILED · aux …: FAILED` | both pings failed: the login | `claude -p "hi"` in `cmd`, log in again |
 | `Claude preflight FAILED —` with one tier `OK` | the login works, one model name is wrong | the line names the knob (`CLAUDE_MODEL_NARRATION` / `CLAUDE_MODEL_AUX`); a bad `CLAUDE_MODEL_FALLBACK` shows up here too |
 
-In play, one ⚠ line in the chat means Claude
+In play, a ⏸ line in the chat means Claude failed and the game is paused (the default,
+`DM_LLM_ON_FAILURE=pause`): the bot retries on its own and posts ▶ when Claude answers again. In the
+`fallback` position it is one ⚠ line instead: Claude
 failed and Nemo took over (the first local answer pays a cold model load of 10–15 s);
 `!backend` shows why and until when, `!backend claude` retries at once, `!backend ollama` stays
 local for the session. **The way back** is one line: `DM_LLM_BACKEND=ollama`.
@@ -376,9 +382,10 @@ Same command block as **§B9** above — Ollama with `bge-m3` must be running an
 
 ### 4. Playing a session
 - Each voice channel needs a party: `data/sessions/<channel-id>/characters.json`. The current
-  circlejerk party (channel `1343673766487654464`: Fridolin / Gellicus / Rektalus) is **already
+  circlejerk party (channel `1343673766487654464`: Fridolin / Gellicus / Rektalus / Rene) is **already
   in the repo** and comes with the clone — same channel, nothing to do. **Different channel id?**
-  Copy the file into the folder with *your* id, else the example fallback applies. Only this
+  Copy the file into the folder with *your* id, else the committed default party applies
+  (`data/sessions/_default/`, `DM_DEFAULT_PARTY`, ADR 040). Only this
   `characters.json` is tracked; runtime state (`state.json`/history/recap) and the sheet PDFs
   under `sheets/` stay local.
 - New characters: `docs/how-to-create-a-character.html` (form → JSON) **or** the one-prompt path

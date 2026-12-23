@@ -264,6 +264,13 @@ plays **Brother Castor**? Press the button.") — the first click maps that user
 the character, then the next, until everyone is mapped. The user-ID → character mapping
 goes into the session JSON.
 
+> **As built (ADR 003, amendment 2026-11-13):** there is no guided button flow. The party file's
+> `aliases` map (Discord display name → character name, `characters.json`) resolves who plays
+> whom; at `!join` the bot captures the Discord user id of every member it can resolve
+> (`SessionRuntime._seed_speaker_identities`), so a later nickname change does not break it. A
+> speaker without a sheet keeps their display name. The mapping lives in memory for the session
+> and is not written to the session JSON.
+
 ### Turn-taking
 - **Session scope:** one history **per voice channel**; the orchestrator keeps state per channel.
 - **MVP:** a lightweight turn indicator in the text channel ("whose turn it is"),
@@ -396,8 +403,9 @@ after the recap and before the history.
 On session end (the `wrap up` command) — or on context overflow — the LLM produces a
 "story so far" summary. These recaps are stored and placed at the front of the prompt
 next time as narrative memory. The story stays coherent without dragging the whole raw
-history along. (A rolling mid-session summary is a later refinement; with Nemo's 128k
-context there is plenty of headroom.)
+history along. (The rolling mid-session summary exists: when a turn's prompt nears the context
+budget — `OLLAMA_NUM_CTX`, 24576 by default — the history is compacted into the recap after the
+turn was spoken, `DM_AUTORECAP=1`, ADR 027.)
 
 **c) NPC memory (ADR 044) — what each NPC remembers**
 Per-NPC memories (`memories: [NpcMemory]` on the NPC entries in `state.json`,
@@ -759,9 +767,9 @@ cogitator/                 # = the DMbot repo
 ├── dmbot/                 # the DM bot
 │   ├── voice/             # recv, resample, VAD + the Discord cogs (voicecog/dicecog/dmcog + scenecog/lorecog/npccog split off in ADR 039) + dice/ (DiceCog's method groups as mixins, ADR 065: routing, damage, manifest) + delivery.py (turn-delivery pipeline, ADR 035)
 │   ├── stt/               # faster-whisper wrapper
-│   ├── tts/               # piper wrapper
+│   ├── tts/               # piper + xtts (Coqui XTTS v2) wrappers
 │   ├── llm/               # LLMClient seam: Ollama client, Claude client, failover; prompt building
-│   ├── rag/               # ingestion + retrieval + profile bootstrap
+│   ├── rag/               # ingestion + retrieval (the profile bootstrap, Phase 10b, is not built yet)
 │   ├── memory/            # JSON state + recaps
 │   ├── rules/             # engine.py + combat.py (attack/Warp resolution, ADR 037) + profile loader (+ tests)  ← deterministic core
 │   ├── discord_ui/        # buttons, turn-order view

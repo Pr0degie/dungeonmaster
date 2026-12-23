@@ -16,7 +16,8 @@ matter. You find the evidence and hand it back. The caller decides what it means
   Each holds `debug.log` (the evidence), `transcript.log` (the conversation with times) and
   `terminal.log` (the console incl. boot).
 - **Journal:** `data/sessions/<channel-id>/history.jsonl` and its `.debug` twin
-  (`history.debug.jsonl`) for the debug campaign; rotated archives under `archive/`.
+  (`history.debug.jsonl`) for the debug campaign; rotated archives lie beside them in the same
+  folder (`history.<stamp>.jsonl`, `history.<stamp>.debug.jsonl`).
 - **Game state:** `data/sessions/<channel-id>/state.json` / `state.debug.json`,
   `characters.local.json` (preferred if present) or `characters.json`.
 
