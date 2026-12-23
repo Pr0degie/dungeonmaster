@@ -79,13 +79,29 @@ class DiceTestView(discord.ui.View):
     def __init__(self, label: str, on_roll: Callable[[discord.Interaction], Awaitable[None]]) -> None:
         super().__init__(timeout=None)
         self._on_roll = on_roll
+        self._used = False
         self._button: discord.ui.Button = discord.ui.Button(
             label=label[:80], style=discord.ButtonStyle.primary, emoji="🎲"
         )
         self._button.callback = self._on_click
         self.add_item(self._button)
 
+    def _claim(self) -> bool:
+        """True for the first click only. Disabling the control reaches Discord with the edit
+        that follows; a second click already on its way would otherwise run the callback again."""
+        if self._used:
+            return False
+        self._used = True
+        return True
+
     async def _on_click(self, interaction: discord.Interaction) -> None:
+        if not self._claim():
+            await interaction.response.defer()
+            return
         self._button.disabled = True  # one roll per request — lock it so it can't be double-clicked
-        await interaction.response.edit_message(view=self)  # ack + lock right away
+        try:
+            await interaction.response.edit_message(view=self)  # ack + lock right away
+        except BaseException:
+            self._used = False  # the lock never reached Discord — the next click may try again
+            raise
         await self._on_roll(interaction)  # cog rolls via the engine, edits the message, narrates

@@ -56,6 +56,8 @@ gelaufen: `dm-eval`, nichts am Tisch.
   `!lore ../…` zeigte jede `.md`-Datei auf der Platte. Jetzt zählt nur die Dateiliste des Ordners. Zwei Tests.
 - **`!roll` hat eine Obergrenze** (B-02): höchstens 100 Würfel mit je höchstens 1.000.000 Seiten;
   `!roll 999999999d6` hat vorher den ganzen Bot angehalten. Ein Test.
+- **Einmal-Knöpfe laufen einmal** (B-03): 🎲, Zielauswahl, Uhr-Tick, Zeit, Abhaken, Szenenwechsel und ↩
+  führten bei zwei schnellen Klicks ihre Aktion doppelt aus (zwei Würfe, Schaden zweimal). Sechs Tests.
 
 **`dm-check` in zwei Stufen, Hook beim Push (2026-12-08, D158).** `uv run dm-check` läuft jetzt ohne
 `dm-eval` (ruff + Suite), `uv run dm-check --full` mit. Der Merkzettel trägt die Stufe; `tools/hooks/pre-commit`

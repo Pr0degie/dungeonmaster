@@ -40,6 +40,7 @@ class SceneUndoView(discord.ui.View):
     ) -> None:
         super().__init__(timeout=timeout)
         self._on_undo = on_undo
+        self._used = False
         self.message: discord.Message | None = None  # set by the poster, so on_timeout can edit
         self._button: discord.ui.Button = discord.ui.Button(
             label="Zurücknehmen", style=discord.ButtonStyle.secondary, emoji="↩"
@@ -47,10 +48,25 @@ class SceneUndoView(discord.ui.View):
         self._button.callback = self._on_click
         self.add_item(self._button)
 
+    def _claim(self) -> bool:
+        """True for the first click only. Disabling the control reaches Discord with the edit
+        that follows; a second click already on its way would otherwise run the callback again."""
+        if self._used:
+            return False
+        self._used = True
+        return True
+
     async def _on_click(self, interaction: discord.Interaction) -> None:
+        if not self._claim():
+            await interaction.response.defer()
+            return
         self._button.disabled = True  # one undo per change — lock before the work starts
         self.stop()
-        await interaction.response.edit_message(view=self)  # ack + lock right away
+        try:
+            await interaction.response.edit_message(view=self)  # ack + lock right away
+        except BaseException:
+            self._used = False  # the lock never reached Discord — the next click may try again
+            raise
         await self._on_undo(interaction)
 
     async def on_timeout(self) -> None:

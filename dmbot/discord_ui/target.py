@@ -25,6 +25,7 @@ class TargetSelectView(discord.ui.View):
     ) -> None:
         super().__init__(timeout=300)
         self._on_pick = on_pick
+        self._used = False
         # Discord caps a select at 25 options; combat rarely has more candidates, but truncate safely.
         self._select: discord.ui.Select = discord.ui.Select(
             placeholder="Ziel des Treffers wählen …",
@@ -35,8 +36,23 @@ class TargetSelectView(discord.ui.View):
         self._select.callback = self._on_select
         self.add_item(self._select)
 
+    def _claim(self) -> bool:
+        """True for the first click only. Disabling the control reaches Discord with the edit
+        that follows; a second click already on its way would otherwise run the callback again."""
+        if self._used:
+            return False
+        self._used = True
+        return True
+
     async def _on_select(self, interaction: discord.Interaction) -> None:
+        if not self._claim():
+            await interaction.response.defer()
+            return
         name = self._select.values[0]
         self._select.disabled = True  # one pick per hit — lock it
-        await interaction.response.edit_message(view=self)  # ack + lock right away
+        try:
+            await interaction.response.edit_message(view=self)  # ack + lock right away
+        except BaseException:
+            self._used = False  # the lock never reached Discord — the next click may try again
+            raise
         await self._on_pick(interaction, name)  # cog applies damage, edits the message, narrates
