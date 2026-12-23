@@ -134,6 +134,7 @@ class Transcriber:
         # transcribing before an auto-triggered DM turn (push-to-talk button release).
         self._pending = 0
         self._idle = threading.Condition()
+        self._disabled = False  # the model could not be loaded at all: nobody works the queue
 
     def start(self) -> None:
         """Start the worker thread (it loads the model in the background)."""
@@ -148,8 +149,11 @@ class Transcriber:
         self, name: str, pcm_s16le_mono_16k: bytes, clip_s: float, *, for_dm: bool = False
     ) -> None:
         """Hand one utterance to the worker (non-blocking). ``clip_s`` is its audio length;
-        ``for_dm`` carries whether this utterance should reach the DM (push-to-talk gate)."""
+        ``for_dm`` carries whether this utterance should reach the DM (push-to-talk gate). Dropped
+        when there is no model — no turn may wait for a transcript that never comes."""
         with self._idle:
+            if self._disabled:
+                return
             self._pending += 1
         self._queue.put((name, pcm_s16le_mono_16k, clip_s, for_dm))
 
@@ -194,11 +198,24 @@ class Transcriber:
             log.info("faster-whisper '%s' loaded on CPU (int8 fallback)", self._model_name)
             return model
 
+    def _disable(self) -> None:
+        """No model: drop what is queued, release a waiting turn, take nothing more."""
+        with self._idle:
+            self._disabled = True
+            self._pending = 0
+            self._idle.notify_all()
+        while True:
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                return
+
     def _run(self) -> None:
         try:
             self._model = self._load_model()
         except Exception:
             log.exception("could not load faster-whisper at all — STT disabled this session")
+            self._disable()
             return
 
         while True:
