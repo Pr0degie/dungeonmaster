@@ -159,11 +159,13 @@ def rotate(path: Path, *, stamp: str, debug: bool = False) -> Path | None:
     doesn't exist; otherwise returns the rotated path. ``debug=True`` (a debug-campaign run,
     ADR 055) names the archive ``history.<stamp>.debug.jsonl`` instead — the marker that keeps
     debug archives distinguishable from real session records forever after, in a session
-    directory both kinds share."""
+    directory both kinds share. Waits for an append in flight — Windows refuses to rename a file
+    another thread has open."""
     path = Path(path)
     if not path.is_file():
         return None
     suffix = ".debug.jsonl" if debug else ".jsonl"
     target = path.with_name(f"history.{stamp}{suffix}")
-    path.replace(target)
+    with _WRITE_LOCK:
+        path.replace(target)
     return target

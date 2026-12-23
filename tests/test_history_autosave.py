@@ -8,6 +8,7 @@ lines are tolerated, rotation keeps the record, and restore only fills an empty 
 from __future__ import annotations
 
 import json
+import threading
 from types import SimpleNamespace
 
 from dmbot.memory import history
@@ -304,3 +305,24 @@ def test_no_compaction_event_for_a_journal_shorter_than_the_mark(tmp_path):
     history.append_turn(p, ts="t2", user_msg="u2", answer="a2")
     assert history.append_compaction(p, ts="c1", since=mark) is None
     assert history.load_recent(p, 10) == [("u2", "a2")]
+
+
+def test_rotate_waits_for_a_running_append(tmp_path):
+    """Audit B-08: `!leave` rotated the journal while an autosave thread could have it open — on
+    Windows the rename then fails and the evening is not ingested."""
+    p = tmp_path / "history.jsonl"
+    writing, finish = threading.Event(), threading.Event()
+
+    def slow_append():
+        with history._WRITE_LOCK, p.open("a", encoding="utf-8") as fh:  # what append_event does
+            writing.set()
+            finish.wait(5)
+            fh.write('{"ts": "t", "user_msg": "u", "answer": "a"}\n')
+
+    writer = threading.Thread(target=slow_append)
+    writer.start()
+    assert writing.wait(5)
+    threading.Timer(0.2, finish.set).start()
+    target = history.rotate(p, stamp="20261223-200000")  # called with the append still open
+    writer.join(5)
+    assert not p.exists() and history.load_recent(target, 10) == [("u", "a")]
