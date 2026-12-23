@@ -12,6 +12,28 @@ offene Fragen) steht in [`../progress.md`](../progress.md), das Decision-Log in
 
 _Index, aus `progress.md` verschoben (2026-10-25):_ Ältere `## Last session`-Einträge (`DM_CLOCKS`-Schalter D118 2026-10-06, Charakter-Akten `docs/characters.html` + Umbenennung Rene Redo 2026-08-22, Vierter Charakter Vinzentius Kabelbrand D105 2026-08-22 [90-Punkte-Bogen gegen das Profil gerechnet, Deployment in beide `characters.json`, Augmetik-Check reaktiviert], Playtest-Triage nach dem ersten Debug-Abend 2026-08-15 [Fehlstart in der Live-Kampagne, `session_file()`-Naht, Sanitize, Testabend-Doku, Kommando-Fehlermeldung → ADR 056], Doku-Drift-Sweep 2026-07-18 [5 Drift-Funde, alle gefixt; ADR-Renumber 019/020], Debug-Sandbox + Gate G10 2026-07-17 [`.debug`-Archive → `session_debug`-Source, `--wipe-debug` → ADR 055], Session-RAG-Runde D101 2026-07-17 [Ingest + Hybrid-Retrieval + Kalibrierung, Verifier-Fund `session_chunks_vec` → ADR 054], Journal-Runde D100 2026-07-17 [Scene-Events + `time_minutes` im Journal → ADR 053], Content-Runde Debug-Kampagne „Die Mitternachtsfracht“ 2026-07-11 [adventure/npcs/testplan lokal, `validate.py` RESULT: OK, Gate-Abdeckung G1–G9 → Runbook], D99 🧪-Debug-Overlay-Runde 2026-07-11 [Sidecar-Loader `testplan.py`, edit-in-place-Panel, Invisibility-Pin → ADR 052], Live-Gate-Triage 2026-07-11 [alle 8 Gates + Tuning-Checks in EIN Abend-Drehbuch gemerged, `docs/live-run-script.md`; Checklisten-Korrekturen per Code-Sweep], Workflow-Migration Runde 4/5 2026-07-11 [roadmap-Modell-Tabelle → Effort-first-Block + konservativer Skill-Sweep], Doc-Diet-Runde 2026-07-11 [State header + Rotation + Decision-Log-Diät], D98 Marker-Registry-Konsolidierung [`MarkerSpec`-Tabelle + eine generische Naht, marker-weise migriert → ADR 051], D97 Chekhov-Liste [Fäden-Schema + Wrap-up-Extraktion + Top-3-Injektion + ChekhovCog → ADR 050], D96 NPC-Agenden [`goal` + `agenda_log` + Extraktor-Erweiterung → ADR 049], D95 Ingame-Zeit [Minuten-Zähler + `<<ZEIT>>`-Marker + Fristen + Druck-Panel → ADR 048], D94 Consequence Clocks [`<<UHR id>>`-Marker + ClockCog + Druck-Panel + Voll-Uhr-`[Regie]`-Note → ADR 047], D93 Replay-Eval-Harness [Replay-Journal + `uv run dm-eval`, 6 Diff-Kategorien, synthetische Goldens → ADR 046], D92 Konsistenz-Wächter [deterministischer Pre-Delivery-Check, Regenerate-once, fail-open → ADR 045], D91 NPC-Gedächtnis [NpcMemory-Schema + Extraktor + Lügen-Flip/Gossip + Prompt-Block → ADR 044], D90 `dm-sync`-Entry-Point [Package-Move + hatchling, byte-identischer `[sync]`-Block], D89 Sync-Check-Fingerprint-Tool [`[sync]`-Block, Ingest-Stempel, SETUP.md-Sync-Sektion], D88 `/author-adventure`-Authoring-Skill [5-Pass-Workflow + `validate.py`, Dry-Run-Abnahme gegen Chemical Burn], D87 Stateful Scene Cards [`<<ERLEDIGT>>`-Flags, tote NSCs, gated Exits → ADR 043], D85+D86 Spielbarkeits-Tuning [repeat_penalty + Roll-Router-Carve-out, `intro_guard`-Retry], D84 `!intro`-Meta-Auftakt-Strip + Temp 0.7, D83 `!intro`-Temperatur + Direktive, D82 Default-Party-Fix, D81 Scene-/Lore-Sub-Cogs, D80 Deepening #4–#6 [prompt_assembly/seed_session/clear_panel], D79 Deepening #1+#2 [`combat.py`-Auslagerung + `segments.py`-Verdrahtung], D78 Skill-Tooling-Runde [4 Claude-Code-Skills: /tdd, /grill-me, /improve-architecture, /to-prd], D77 Dev-Gates [Lint-Stop-Hook + blockierender git-pre-commit + Review/Simplify-Checkliste], D76 `disconnect_voice`-Kontrakt + neuer Delivery-Test, D75 One-Shot-Setup, D74
 
+_Aus `progress.md` rotiert (2026-12-23, Repo-Audit):_
+
+**Zweiter Claude-Lauf ausgewertet, fünf Befunde daraus gebaut (2026-11-27, D151–D155).** Drei Spieler
+haben 44 Minuten gespielt (18 Erzählantworten, `!wrap`). Der Lauf zeigte vor allem, dass zwei Erzählzüge
+gleichzeitig laufen und ineinander gesprochen werden. Das und vier weitere Punkte sind behoben; am Tisch
+geprüft ist davon nichts, der Bot braucht einen Neustart. `uv run dm-check` grün (1647 Tests, 4 xfail).
+Belege des Laufs: [phase-11-abend.md](docs/phase-11-abend.md), „Ergebnis vom 27.11.2026“.
+- **D152 — ein Erzählzug zur Zeit** (ADR 067): nie zwei Erzählanfragen gleichzeitig, jede Antwort wird ganz
+  gesprochen, mehrere Proben eines Zugs ergeben eine Erzählung (höchstens `DM_ROLL_BATCH_WAIT_SECONDS` = 30 s
+  Wartezeit). `[latency]` zeigt `queued=` und `spoke_after=`; `!wrap` schreibt seinen Recap ins Log.
+- **D151 — ein Angriff trifft das genannte Ziel:** nennt die eigene Zeile des Angreifers genau einen
+  anwesenden NSC, entfällt die Zielauswahl; bei Verneinung, Mehrdeutigkeit oder einem Mitspieler kommt sie.
+- **D153 — Psi-Schaden wird gebucht** (ADR 022, Nachtrag): Smite, Force Bolt und Bio-Lightning ziehen Wunden
+  ab, Ziel aus der Ansage oder der Auswahl mit „Niemand davon“. Nova bleibt Erzählung.
+- **D154 — „Was kann ich?“ aus dem Bogen:** der eigene Bogen als Textnachricht, die Erzählung bleibt; Zeilen
+  ohne Buchstaben oder Ziffern gehen nicht mehr an den DM. Persona unverändert.
+- **D155 — Schaden nach Regelbuch** (ADR 015, Nachtrag): nur Rüstung mindert Schaden, der Widerstandsbonus
+  nicht mehr. Jeder Treffer ist 2–4 Wunden härter. Tobis Entscheidung.
+- **Arbeitsweise:** Psi-Schaden, Bogen-Antwort und der Beipackzettel kamen von drei parallelen Agenten, zwei
+  davon auf eigenen Zweigen; vier `/code-review`-Durchgänge (7, 8 und 9 Funde, alle bis auf zwei notierte
+  behoben). D155 lief ohne Review. Belegt im Lauf: F1, F3, F5 (Cache), F8, W1, W5, W6 (erster Teil), N1, N2, N5.
+
 _Aus `progress.md` rotiert (2026-11-27, Zerlegung der drei größten Dateien):_
 
 **Arbeitsablauf entschlackt (2026-11-15, D150).** Am Tisch ändert sich nichts. Ein Prüfbefehl ersetzt die drei

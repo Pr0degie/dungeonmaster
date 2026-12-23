@@ -12,7 +12,8 @@ is on-demand._
   0–8 live-validiert. Phase 10b (Profil-Bootstrap) bleibt zurückgestellt.
 - **Project priority:** der isolierte Claude-Abend — nur das Modell ist die Variable. Plan:
   [claude-backend.md](docs/plans/claude-backend.md), Zielbild: [target-vision.md](docs/plans/target-vision.md).
-- **Newest round:** 27.11.: zweiter Claude-Lauf ausgewertet, fünf Befunde gebaut (D151–D155, ADR 067). Danach
+- **Newest round:** 23.12.: Repo-Audit, Befunde in [audit-2026-12-23.md](docs/audit-2026-12-23.md) („Last
+  session“). Davor, 27.11.: zweiter Claude-Lauf ausgewertet, fünf Befunde gebaut (D151–D155, ADR 067). Danach
   die drei größten Dateien zerlegt, nur verschoben ([Plan](docs/plans/split-state-dicecog-orchestrator.md),
   D156): `memory/state.py` 1457 → 868 Zeilen, `orchestrator.py` 1421 → 608 (Paket `dmbot/brain/`),
   `voice/dicecog.py` 1442 → 720 (`voice/npccog.py`, Paket `voice/dice/`). Einzige neue Logik: die Naht
@@ -44,6 +45,13 @@ Beipackzettel), die Pause-Probe steht noch aus.
 _Ältere Current-focus-Blöcke: siehe [docs/progress-archive.md](docs/progress-archive.md), `## Current focus (Verlauf)`._
 
 ## Last session
+
+**Repo-Audit (2026-12-23).** Am Tisch ändert sich nichts. Das ganze Repo wurde auf drei Dinge geprüft: Doku
+gegen Code, Fehler und Sicherheit, toter Code. Befunde mit Ort, Schwere und Status stehen in
+[audit-2026-12-23.md](docs/audit-2026-12-23.md); die Datei wird während des Audits fortgeschrieben. Gelaufen
+in einer Cloud-Sitzung ohne den Projekt-Stack: `uv run dm-check` startet dort nicht (Lock nur für Windows),
+stattdessen liefen ruff (F) und die Suite direkt (Ausgang: 1661 grün, 1 übersprungen, 4 xfail). Nicht
+gelaufen: `dm-eval`, nichts am Tisch.
 
 **`dm-check` in zwei Stufen, Hook beim Push (2026-12-08, D158).** `uv run dm-check` läuft jetzt ohne
 `dm-eval` (ruff + Suite), `uv run dm-check --full` mit. Der Merkzettel trägt die Stufe; `tools/hooks/pre-commit`
@@ -109,26 +117,7 @@ Plan mit Ergebnistabelle je Runde:
   (Renderer nur über `DiceCog`-Methoden, Kommandos nie auf ein Mixin), Psi-Schaden (D153) und Bogen-Antwort
   (D154) in `architecture.md` §7. Symbole, Pfade und ADR-Nachträge stimmten sonst.
 
-**Zweiter Claude-Lauf ausgewertet, fünf Befunde daraus gebaut (2026-11-27, D151–D155).** Drei Spieler
-haben 44 Minuten gespielt (18 Erzählantworten, `!wrap`). Der Lauf zeigte vor allem, dass zwei Erzählzüge
-gleichzeitig laufen und ineinander gesprochen werden. Das und vier weitere Punkte sind behoben; am Tisch
-geprüft ist davon nichts, der Bot braucht einen Neustart. `uv run dm-check` grün (1647 Tests, 4 xfail).
-Belege des Laufs: [phase-11-abend.md](docs/phase-11-abend.md), „Ergebnis vom 27.11.2026“.
-- **D152 — ein Erzählzug zur Zeit** (ADR 067): nie zwei Erzählanfragen gleichzeitig, jede Antwort wird ganz
-  gesprochen, mehrere Proben eines Zugs ergeben eine Erzählung (höchstens `DM_ROLL_BATCH_WAIT_SECONDS` = 30 s
-  Wartezeit). `[latency]` zeigt `queued=` und `spoke_after=`; `!wrap` schreibt seinen Recap ins Log.
-- **D151 — ein Angriff trifft das genannte Ziel:** nennt die eigene Zeile des Angreifers genau einen
-  anwesenden NSC, entfällt die Zielauswahl; bei Verneinung, Mehrdeutigkeit oder einem Mitspieler kommt sie.
-- **D153 — Psi-Schaden wird gebucht** (ADR 022, Nachtrag): Smite, Force Bolt und Bio-Lightning ziehen Wunden
-  ab, Ziel aus der Ansage oder der Auswahl mit „Niemand davon“. Nova bleibt Erzählung.
-- **D154 — „Was kann ich?“ aus dem Bogen:** der eigene Bogen als Textnachricht, die Erzählung bleibt; Zeilen
-  ohne Buchstaben oder Ziffern gehen nicht mehr an den DM. Persona unverändert.
-- **D155 — Schaden nach Regelbuch** (ADR 015, Nachtrag): nur Rüstung mindert Schaden, der Widerstandsbonus
-  nicht mehr. Jeder Treffer ist 2–4 Wunden härter. Tobis Entscheidung.
-- **Arbeitsweise:** Psi-Schaden, Bogen-Antwort und der Beipackzettel kamen von drei parallelen Agenten, zwei
-  davon auf eigenen Zweigen; vier `/code-review`-Durchgänge (7, 8 und 9 Funde, alle bis auf zwei notierte
-  behoben). D155 lief ohne Review. Belegt im Lauf: F1, F3, F5 (Cache), F8, W1, W5, W6 (erster Teil), N1, N2, N5.
-
+_Zweiter Claude-Lauf und die fünf Befunde D151–D155: [Archiv](docs/progress-archive.md), „rotiert (2026-12-23, Repo-Audit)“._
 _Arbeitsablauf entschlackt (D150): [Archiv](docs/progress-archive.md), „rotiert (2026-11-27, Zerlegung der drei größten Dateien)“._
 _Die fünf Runden vom 27.11. im Einzelnen (D151–D155, Auswertung) und das Log-Archiv D149: [Archiv](docs/progress-archive.md), „rotiert (2026-11-27, Lauf und D151–D155)“._
 _Nacharbeiten D148 (ADR 066 B verworfen): [Archiv](docs/progress-archive.md), „rotiert (2026-11-15, Arbeitsablauf D150)“. Textvergleich D146/D147: [Archiv](docs/progress-archive.md), „rotiert (2026-11-15, Log-Archiv D149)“. Der
