@@ -28,13 +28,14 @@ try:
 except Exception:
     pass
 
+from dmbot.config import DEFAULT_OLLAMA_HOST  # noqa: E402 (after the path insert)
 from dmbot.rag import ingest_session as ING  # noqa: E402 (after the path insert)
 from dmbot.rag import retrieve as R  # noqa: E402
 
 GOLDEN = Path("tools/rag_golden_set.json")
 DB = Path("data/vectordb/rag.db")
 REPORT = Path("tools/rag_calibrate_report.md")
-HOST = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+HOST = os.environ.get("OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
 TOPK = 5  # over-fetch per query for the analysis (the bot uses TOP_K=3 / k=2/3)
 SWEEP = [round(0.35 + 0.025 * i, 3) for i in range(11)]  # 0.35 … 0.60
 # Session recall (ADR 054) sweeps its own, tighter band: DE-vs-DE transcript matches score far

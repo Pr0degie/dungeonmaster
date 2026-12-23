@@ -39,6 +39,7 @@ from pathlib import Path
 
 import sqlite_vec
 
+from ..config import DEFAULT_OLLAMA_HOST
 from .ingest import CHUNK_CHARS, DEFAULT_DB, EMBED_MODEL, embed_texts, ensure_schema
 
 log = logging.getLogger(__name__)
@@ -427,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
         return reset_debug_sandbox(args.wipe_debug, sessions_dir=args.sessions_dir, db_path=args.db)
     if args.path is None:
         parser.error("path is required (unless --wipe-debug is given)")
-    host = args.host or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+    host = args.host or os.environ.get("OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
     if args.path.is_dir():
         channel = args.channel or args.path.name
         # manual runs backfill both modes; each file still routes by its own name

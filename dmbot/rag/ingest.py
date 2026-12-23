@@ -25,6 +25,8 @@ from pathlib import Path
 import httpx
 import sqlite_vec
 
+from ..config import DEFAULT_OLLAMA_HOST
+
 # Default embedder: bge-m3 (multilingual) — the play language is German but the rulebook is
 # English; nomic-embed-text (D28's pick) barely aligns DE queries with EN text (verified against
 # real rule questions, ADR 019). The store remembers its model+dim in a meta table, so the
@@ -181,7 +183,7 @@ def main() -> int:
     args = parser.parse_args()
     import os
 
-    host = args.host or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+    host = args.host or os.environ.get("OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
     if not args.md.is_file():
         print(f"[!!] not found: {args.md}")
         return 1

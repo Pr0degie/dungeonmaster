@@ -15,6 +15,10 @@ from dotenv import load_dotenv
 from . import logarchive
 from .memory.state import TURN_ADVANCE_MINUTES
 
+# Where Ollama listens unless OLLAMA_HOST says otherwise — the one place in the Python code
+# (start_dmbot.bat has its own copy for the time before Python runs).
+DEFAULT_OLLAMA_HOST = "http://127.0.0.1:11434"
+
 LLM_BACKENDS = ("ollama", "claude")
 # What the Claude backend does when Claude cannot answer (ADR 061, amendment 2026-11-13 fourth).
 LLM_ON_FAILURE = ("pause", "fallback")
@@ -187,7 +191,7 @@ class Config:
 
         return cls(
             discord_token=token,
-            ollama_host=os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").strip(),
+            ollama_host=os.environ.get("OLLAMA_HOST", DEFAULT_OLLAMA_HOST).strip(),
             ollama_model=os.environ.get("OLLAMA_MODEL", "mistral-nemo").strip(),
             # LLM context window (Ollama num_ctx). High by default now that the bot runs on a
             # 16 GB 4080 — 8k silently truncated the system prompt (persona + adventure) mid-session.
