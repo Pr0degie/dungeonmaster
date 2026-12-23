@@ -18,7 +18,7 @@ from ..orchestrator import build_intro_director_msg, build_opening_director_msg,
 from ..llm.intro_guard import is_weak_intro
 from ..tts.textsplit import has_speakable_content, strip_speech_punctuation
 from ..memory import history as history_store
-from ..memory.state import WorldState
+from ..memory.state import StateFileError, WorldState
 from .delivery import DeliveryPipeline
 from ..runtime import SessionRuntime, _TurnTiming
 
@@ -708,7 +708,7 @@ class DMCog(commands.Cog):
                 # that holds them (D136). A failed write only costs that again.
                 try:
                     await asyncio.to_thread(self._journal_compaction, cid, journal, recap, mark)
-                except OSError:
+                except (OSError, StateFileError):
                     log.exception("could not journal the compaction for channel %s", cid)
             log.info("🧵 Auto-Recap fertig — history kompaktiert, Recap aktualisiert.")
             if self._rt._text_channel is not None:  # a brief, lightweight Discord note (matches status posts)

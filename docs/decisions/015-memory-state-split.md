@@ -94,3 +94,18 @@ Tobi decided to follow the book for every hit, not only for Smite.
 - Still not the book: armour is one value per figure (no hit locations), and the weapon table rolls
   dice (`1d10+4`) where the book has flat values — both noted above as approximate, unchanged here.
 - Live-unverified.
+
+## Amendment (2026-12-23, D161) — an unreadable `state.json` refuses the join
+
+`!join` raised half-way when the file was not valid JSON or an entry lacked its `name`: the bot sat
+in voice and listened, without a world state, and only the log said so (audit 2026-12-23, B-07).
+Saves are atomic, so this needs a hand edit or a foreign file. Tobi's decision: refuse the join with
+a visible line; the file stays as it is. Moving it aside and reseeding was the alternative — it
+would hide a lost campaign state behind a normal-looking evening.
+
+- `WorldState.load` raises `StateFileError` for anything it cannot read; a missing file still
+  seeds from the sheet.
+- `!join` reads the file *before* it connects to voice and answers with one ⛔ line naming it. The
+  auto-join (D130) goes through the same check; its command then runs without a session.
+- In a debug run the check reads the `.debug` twin (ADR 056), like everything else.
+- Live-unverified.

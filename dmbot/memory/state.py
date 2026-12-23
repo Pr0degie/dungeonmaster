@@ -138,6 +138,11 @@ def absolute_minutes(value: object, *, day: int = 1) -> int | None:
     return max(0, int(day) - 1) * DAY_MINUTES + within
 
 
+class StateFileError(Exception):
+    """A ``state.json`` exists but cannot be read (not JSON, an entry without its name, …). The
+    file is left as it is; ``!join`` refuses until someone repairs it or moves it away."""
+
+
 @dataclass
 class WorldState:
     """The mutable world state for one session (one voice channel). Serialises to ``state.json``."""
@@ -248,10 +253,15 @@ class WorldState:
 
     @classmethod
     def load(cls, path: Path) -> "WorldState | None":
-        """Load state from ``path``; ``None`` if it doesn't exist yet (the caller then seeds it)."""
+        """Load state from ``path``; ``None`` if it doesn't exist yet (the caller then seeds it).
+        A file that is there but cannot be read raises :class:`StateFileError` — never a silent
+        reseed, which would hide a lost campaign state."""
         if not path.is_file():
             return None
-        return cls.from_dict(json.loads(path.read_text(encoding="utf-8")))
+        try:
+            return cls.from_dict(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise StateFileError(f"{path}: {type(exc).__name__}: {exc}") from exc
 
     def save(self, path: Path) -> None:
         """Write atomically (temp + ``os.replace``) so a crash mid-write can't corrupt the file —

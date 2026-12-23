@@ -17,6 +17,7 @@ from .preflight import check_dave_session
 from ..discord_ui.mic import MicToggleView
 from ..discord_ui.pause import PauseToggleView, pause_embed
 from ..memory import history as history_store
+from ..memory.state import StateFileError, WorldState
 from ..shutdown import progress
 from ..runtime import SessionRuntime
 
@@ -206,6 +207,19 @@ class VoiceCog(commands.Cog):
             return
 
         channel = voice_state.channel
+        # Before connecting: a state.json that cannot be read refuses the join (audit B-07). Found
+        # out later, it would leave the bot in voice, listening, without a world state.
+        state_path = self._rt._state_path(channel.id)
+        try:
+            WorldState.load(state_path)
+        except StateFileError:
+            log.exception("join refused — the saved world state is unreadable")
+            await ctx.send(
+                f"⛔ **Spielstand nicht lesbar** — ich trete nicht bei. Betroffen ist "
+                f"`data/sessions/{channel.id}/{state_path.name}`; ich habe die Datei nicht "
+                "angefasst (Ursache im Log). Repariert sie oder legt sie beiseite, dann noch mal `!j`."
+            )
+            return
         vc: voice_recv.VoiceRecvClient = await channel.connect(
             cls=voice_recv.VoiceRecvClient
         )
