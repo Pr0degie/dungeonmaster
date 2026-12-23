@@ -97,7 +97,7 @@ With streaming on, a call that raised before its first delta (Ollama down) ended
 answer: nothing at the table, the player lines gone, an empty DM message in the history (audit
 2026-12-23, B-05). Tobi's decision: show a visible error line and keep the lines for the next turn.
 
-- `_stream_once` raises `StreamFailedError` when the stream broke and left nothing to say and no
+- `_stream_once` raises `LLMCallFailedError` when the stream broke and left nothing to say and no
   marker. Anything already said keeps the rule above (partial answer, `[Antwort unterbrochen]`).
 - The turn's input goes back through the mechanism of the Claude pause (`DMBrain._hold_turn`,
   ADR 061, fourth amendment): player lines, dice results and GM notes lead the next turn, the
@@ -106,5 +106,19 @@ answer: nothing at the table, the player lines gone, an empty DM message in the 
   they already had for the batch path ("(Der Spielleiter schweigt — Fehler …)").
 - The Claude pause itself is unchanged: it keeps the turn silently and posts its own ⏸ notice.
 - The batch path (`DM_STREAMING=0`, `nahtlos`) shows the same line but still drops the lines; the
-  decision was about the streaming path.
+  decision was about the streaming path. (Superseded the same evening, next amendment.)
+- Live-unverified.
+
+## Amendment (2026-12-23, D163) — the batch path keeps the lines too
+
+Tobi's decision the same evening: with `DM_STREAMING=0` the player lines survive a failed LLM call
+the same way as in the streaming path.
+
+- `_chat_once` raises `LLMCallFailedError` for any failed call except the Claude pause. The class
+  was `StreamFailedError` until now; both paths raise it, so the name lost its "stream".
+- Everything after that is the mechanism above: `_hold_turn` keeps player lines, dice results and GM
+  notes, the history gets no entry, a failed `!redo` leaves the old answer standing, the callers post
+  the error line they already had. `nahtlos` runs through the same path.
+- It also covers a corrective second call of a batch turn (echo guard, consistency guard) that
+  fails: that turn has always ended in the error line, now its lines are kept.
 - Live-unverified.

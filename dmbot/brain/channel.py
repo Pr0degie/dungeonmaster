@@ -33,10 +33,11 @@ def turn_user_msg(answer: object) -> str | None:
     return getattr(answer, "user_msg", None)
 
 
-class StreamFailedError(RuntimeError):
-    """The streamed LLM call broke before it gave anything to say (a dead host, a dropped
-    connection). Nothing was spoken, so the turn counts as not answered: its input is kept for
-    the next turn, history gets no entry, and the cog shows the table an error line."""
+class LLMCallFailedError(RuntimeError):
+    """The LLM call of a turn failed with nothing said (a dead host, a dropped connection): a
+    stream that broke before the first word, or any failed batch call. The turn counts as not
+    answered: its input is kept for the next turn, history gets no entry, and the cog shows the
+    table an error line."""
 
 
 @dataclass(eq=False)

@@ -25,7 +25,7 @@ from ..llm.intro_guard import INTRO_RETRY_NUDGE
 from ..llm.stream_assembler import StreamAssembler, finalize_answer_trimmed
 from ..rules.marker import empty_markers
 from ..tts.textsplit import has_speakable_content
-from .channel import ChannelSession, StreamFailedError, TurnAnswer, _Attempt, _Sink, _Turn
+from .channel import ChannelSession, LLMCallFailedError, TurnAnswer, _Attempt, _Sink, _Turn
 
 log = logging.getLogger(__name__)
 
@@ -98,10 +98,16 @@ class GenerationMixin:
         """One non-streaming LLM call for ``user_msg`` on top of ``history_prefix`` → (sanitised
         answer, ``{kind: parsed requests}`` keyed by the marker registry, ADR 051). The raw
         building block of :meth:`_guarded_answer`: a batch turn's first attempt, and the
-        echo-guard retry of every turn, streamed ones included."""
+        echo-guard retry of every turn, streamed ones included. A failed call raises
+        :class:`LLMCallFailedError`; the backend's pause passes through."""
         system, messages, options = self._build_request(session, user_msg, labels, history_prefix, num_predict=num_predict, temperature=temperature)
         with caller_reports_cut():  # the ✂ line is written below, with the dropped characters
-            raw = await self._client.chat(system, messages, options=options)
+            try:
+                raw = await self._client.chat(system, messages, options=options)
+            except LLMPausedError:
+                raise
+            except Exception as exc:
+                raise LLMCallFailedError(f"{type(exc).__name__}: {exc}") from exc
         # narration call's token counts (for [latency]).
         self.last_llm_stats = self._client.last_stats
         # Debug aid (lands in debug.log only — 🪵 is filtered off the console + terminal mirror):
@@ -148,7 +154,7 @@ class GenerationMixin:
         ``chat_stream`` through a :class:`StreamAssembler` and speaks sentences via the sink as
         they're ready. Degrades on a mid-stream error — keeps what was spoken, flags the attempt
         ``errored``, never raises out of a half-spoken turn. An error that left nothing to say
-        and no marker is no answer at all: :class:`StreamFailedError`."""
+        and no marker is no answer at all: :class:`LLMCallFailedError`."""
         system, messages, options = self._build_request(session, user_msg, labels, history_prefix, num_predict=num_predict, temperature=temperature)
         assembler = StreamAssembler(labels, self._profile)
         error: Exception | None = None
@@ -182,7 +188,7 @@ class GenerationMixin:
         result = assembler.finish()
         self._log_cut(result.dropped)
         if error is not None and not (spoke_any or result.answer or any(result.markers.values())):
-            raise StreamFailedError(f"{type(error).__name__}: {error}") from error
+            raise LLMCallFailedError(f"{type(error).__name__}: {error}") from error
         return _Attempt(result.answer, result.markers, list(result.remaining), spoke_any, error is not None)
 
     def _log_cut(self, dropped: int) -> None:

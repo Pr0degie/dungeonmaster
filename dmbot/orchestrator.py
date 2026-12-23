@@ -61,7 +61,7 @@ from .llm.stream_assembler import (  # noqa: F401
 # cogs and the tests reach ``TurnAnswer``, ``turn_user_msg`` and the others through this module.
 from .brain.channel import (  # noqa: F401
     ChannelSession,
-    StreamFailedError,
+    LLMCallFailedError,
     TurnAnswer,
     _Attempt,
     _markers_dict,
@@ -259,7 +259,7 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
 
     def _hold_turn(self, channel_id: int, turn: _Turn, before: tuple, *, paused: bool = True) -> None:
         """The LLM backend is paused (ADR 061, amendment 2026-11-13 fourth) or, with
-        ``paused=False``, its stream broke before the first word (ADR 017, amendment 2026-12-23),
+        ``paused=False``, its call failed before the first word (ADR 017, amendments 2026-12-23),
         and nothing of ``turn`` was said: put its input back so the next turn answers it, and
         leave the session as if the turn had not been tried (``before``: the last-turn/last-action/replay fields
         from before :meth:`_prepare_turn`), so ``!redo`` and the roll router still see the turn
@@ -331,8 +331,8 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
         the turn from the buffer, refresh the rulebook block, run it through :meth:`_run_turn`.
         ``None`` if there is nothing to respond to — and when the paused backend did not answer:
         the turn's input is then kept for the next turn (:meth:`_hold_turn`, :meth:`turn_held`).
-        A stream that broke before the first word keeps the input too, but raises
-        :class:`StreamFailedError`, so the cog shows its error line."""
+        A call that failed before the first word, streamed or batch, keeps the input too, but raises
+        :class:`LLMCallFailedError`, so the cog shows its error line."""
         session = self._session(channel_id)
         before = (session.last_turn, session.last_action, session.last_actions,
                   session.replay_turn, session.replay_gen)
@@ -348,7 +348,7 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
         except LLMPausedError:
             self._hold_turn(channel_id, turn, before)
             return None
-        except StreamFailedError:
+        except LLMCallFailedError:
             self._hold_turn(channel_id, turn, before, paused=False)
             raise
         # Written when the turn ends, never when one starts: a turn starting in between must not
@@ -397,7 +397,7 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
             answer = await self._run_turn(session, last, history, sink=sink, check=check)
             session.turn_held = False
             return answer
-        except (LLMPausedError, StreamFailedError) as exc:
+        except (LLMPausedError, LLMCallFailedError) as exc:
             # The backend gave no new answer: the old one stands, with its requests.
             if removed:
                 history[idx:idx] = removed

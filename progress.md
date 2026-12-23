@@ -12,18 +12,18 @@ is on-demand._
   0–8 live-validiert. Phase 10b (Profil-Bootstrap) bleibt zurückgestellt.
 - **Project priority:** der isolierte Claude-Abend — nur das Modell ist die Variable. Plan:
   [claude-backend.md](docs/plans/claude-backend.md), Zielbild: [target-vision.md](docs/plans/target-vision.md).
-- **Newest round:** 23.12.: Repo-Audit, 41 von 46 Befunden behoben (D159–D162, [audit-2026-12-23.md](docs/audit-2026-12-23.md),
+- **Newest round:** 23.12.: Repo-Audit, 41 von 46 Befunden behoben (D159–D163, [audit-2026-12-23.md](docs/audit-2026-12-23.md),
   „Last session“). Davor, 27.11.: zweiter Claude-Lauf ausgewertet, fünf Befunde gebaut (D151–D155, ADR 067). Danach
   die drei größten Dateien zerlegt, nur verschoben ([Plan](docs/plans/split-state-dicecog-orchestrator.md),
   D156): `memory/state.py` 1457 → 868 Zeilen, `orchestrator.py` 1421 → 608 (Paket `dmbot/brain/`),
   `voice/dicecog.py` 1442 → 720 (`voice/npccog.py`, Paket `voice/dice/`). Einzige neue Logik: die Naht
   `DiceCog._prepare_throw`. „Last session“.
 - **Suite:** `uv run dm-check --full` grün am 23.12. auf `0f39308` (PC, 1675 Tests, 4 xfail, `dm-eval` ohne
-  Abweichung), damit ist die erste Audit-Runde geprüft. Die zweite: `uv run dm-check` grün (1714 Tests, 4 xfail),
+  Abweichung), damit ist die erste Audit-Runde geprüft. Die zweite: `uv run dm-check` grün (1714 Tests, nach D163 1718, 4 xfail),
   die volle Stufe läuft im Hook beim Push. Seit D158: `uv run dm-check` = ruff + Suite,
   `--full` (+ `dm-eval`) nur auf Zuruf; der Hook läuft beim Push und überspringt bei passendem vollem Stempel.
 - **Live-unverifiziert:** Audit 23.12.: Einmal-Knöpfe (B-03), Satzende beim Knopf-Loslassen (B-04), Fehlerzeile bei
-  totem LLM (B-05), 120-s-Grenze (B-06), abgelehnter `!join` (B-07, B-14), `!quest` (T-08). D157 (`rag=` in der `[latency]`-Zeile ansehen, vor allem beim ersten Zug nach einer
+  totem LLM (B-05, auch mit `DM_STREAMING=0`), 120-s-Grenze (B-06), abgelehnter `!join` (B-07, B-14), `!quest` (T-08). D157 (`rag=` in der `[latency]`-Zeile ansehen, vor allem beim ersten Zug nach einer
   Pause). D151–D155 (Prüfpunkte W7, F11, W8, W4 im Beipackzettel
   [phase-11-abend.md](docs/phase-11-abend.md), „Nächster Lauf“). Aus D140–D147 noch offen: F2 (nur die
   Hängeschleife belegt), F4, F6, F7, F9, F10, W2, W3, W6 (Schicksal nach Fehlschlag). Dazu D139 (Pause statt
@@ -48,7 +48,7 @@ _Ältere Current-focus-Blöcke: siehe [docs/progress-archive.md](docs/progress-a
 
 ## Last session
 
-**Repo-Audit (2026-12-23, D159–D162).** Das ganze Repo wurde auf drei Dinge geprüft: Doku gegen Code, Fehler
+**Repo-Audit (2026-12-23, D159–D163).** Das ganze Repo wurde auf drei Dinge geprüft: Doku gegen Code, Fehler
 und Sicherheit, toter Code. 46 Befunde mit Ort, Schwere, Status und Commit stehen in
 [audit-2026-12-23.md](docs/audit-2026-12-23.md). 41 sind behoben, D-21 wartet auf den nächsten Lauf, D-19 ist nur
 gemeldet, B-13, T-03 und T-05 bleiben auf Tobis Entscheidung, wie sie sind. Die erste Runde lief in der Cloud,
@@ -56,7 +56,7 @@ die zweite am selben Tag auf dem PC: `uv run dm-check` grün (1714 Tests, 4 xfai
 - **Neu am Tisch:** `!quest` zeigt die offenen Aufträge, `!quest erledigt <Titel>` schließt einen; höchstens 40
   bleiben gespeichert (T-08, D162, ADR 058).
 - **Fällt das Sprachmodell vor dem ersten Wort aus**, erscheint die Fehlerzeile, und die Spielerzeilen bleiben für
-  den nächsten Zug liegen (B-05, D159, ADR 017). Ein Claude-Strom, der mitten im Satz hängt, endet nach 120 s
+  den nächsten Zug liegen (B-05, D159, ADR 017), seit D163 auch mit `DM_STREAMING=0` und `nahtlos`. Ein Claude-Strom, der mitten im Satz hängt, endet nach 120 s
   Stille (B-06, D160, ADR 061).
 - **`!join` lehnt ab** bei unlesbarer `state.json` (die Datei bleibt, B-07, D161, ADR 015) und solange eine Sitzung
   auf einem anderen Server läuft (B-14).

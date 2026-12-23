@@ -17,7 +17,7 @@ from dmbot.llm.client import _parse_stream_line
 from dmbot.orchestrator import (
     DMBrain,
     StreamAssembler,
-    StreamFailedError,
+    LLMCallFailedError,
     _ROLE_LABELS,
     finalize_answer_markers,
 )
@@ -266,6 +266,9 @@ class _DeadThenAliveClient:
             raise httpx.ConnectError("connection refused")
         yield "Die Tür knarrt."
 
+    async def chat(self, system, messages, *, options=None):
+        return "".join([delta async for delta in self.chat_stream(system, messages)])
+
     async def aclose(self) -> None:
         pass
 
@@ -285,7 +288,7 @@ def test_a_stream_dead_before_the_first_word_keeps_the_lines_for_the_next_turn()
     ch = 1
     brain.add_player_line(ch, "Timo", "Ich öffne die Tür.")
     brain.add_test_result(ch, "Kampf: Erfolg")
-    with pytest.raises(StreamFailedError):
+    with pytest.raises(LLMCallFailedError):
         asyncio.run(brain.respond_streaming(ch, on_sentence=_silent))
     assert brain.history_messages(ch) == []  # no empty pair
     assert brain.pending_count(ch) == 1 and brain.last_user_msg(ch) is None
@@ -307,7 +310,7 @@ def test_a_redo_dead_before_the_first_word_keeps_the_old_answer():
     asyncio.run(brain.respond_streaming(ch, on_sentence=_any))
     before = brain.history_messages(ch)
     client.fail = 1
-    with pytest.raises(StreamFailedError):
+    with pytest.raises(LLMCallFailedError):
         asyncio.run(brain.redo_streaming(ch, on_sentence=_silent))
     assert brain.history_messages(ch) == before and brain.pending_count(ch) == 0
     assert asyncio.run(brain.redo_streaming(ch, on_sentence=_any)) == "Die Tür knarrt."
@@ -316,6 +319,57 @@ def test_a_redo_dead_before_the_first_word_keeps_the_old_answer():
 
 def test_an_opening_dead_before_the_first_word_stores_nothing():
     brain = DMBrain(_DeadThenAliveClient(fail=1))
-    with pytest.raises(StreamFailedError):
+    with pytest.raises(LLMCallFailedError):
         asyncio.run(brain.respond_opening_streaming(1, "Eröffne.", on_sentence=_silent))
     assert brain.history_messages(1) == []
+
+
+# The batch path (``DM_STREAMING=0``, ``nahtlos``) keeps the turn the same way (audit B-05, D163).
+
+
+def test_a_failed_batch_call_keeps_the_lines_for_the_next_turn():
+    brain = DMBrain(_DeadThenAliveClient(fail=1))
+    ch = 1
+    brain.add_player_line(ch, "Timo", "Ich öffne die Tür.")
+    brain.add_test_result(ch, "Kampf: Erfolg")
+    with pytest.raises(LLMCallFailedError):
+        asyncio.run(brain.respond(ch))
+    assert brain.history_messages(ch) == []
+    assert brain.pending_count(ch) == 1 and brain.last_user_msg(ch) is None
+    assert not brain.turn_held(ch)
+
+    brain.add_player_line(ch, "Mara", "Ich halte Wache.")
+    assert asyncio.run(brain.respond(ch)) == "Die Tür knarrt."
+    user = brain.history_messages(ch)[0]["content"]
+    assert user.splitlines() == [
+        "[Würfel] Kampf: Erfolg", "Timo: Ich öffne die Tür.", "Mara: Ich halte Wache."]
+    assert brain.pending_count(ch) == 0
+
+
+def test_a_failed_batch_redo_keeps_the_old_answer():
+    client = _DeadThenAliveClient(fail=0)
+    brain = DMBrain(client)
+    ch = 1
+    brain.add_player_line(ch, "Timo", "Ich öffne die Tür.")
+    asyncio.run(brain.respond(ch))
+    before = brain.history_messages(ch)
+    client.fail = 1
+    with pytest.raises(LLMCallFailedError):
+        asyncio.run(brain.redo(ch))
+    assert brain.history_messages(ch) == before and brain.pending_count(ch) == 0
+
+
+def test_a_batch_echo_retry_that_fails_keeps_the_lines():
+    """The host dies between the two calls of one turn: nothing reached the table."""
+    class _EchoThenDead(_DeadThenAliveClient):
+        async def chat(self, system, messages, *, options=None):
+            if self.fail:
+                raise httpx.ConnectError("connection refused")
+            self.fail = 1
+            return "Ich öffne die Tür."
+
+    brain = DMBrain(_EchoThenDead(fail=0))
+    brain.add_player_line(1, "Timo", "Ich öffne die Tür.")
+    with pytest.raises(LLMCallFailedError):
+        asyncio.run(brain.respond(1))
+    assert brain.history_messages(1) == [] and brain.pending_count(1) == 1

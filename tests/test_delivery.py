@@ -23,7 +23,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 
-from dmbot.orchestrator import StreamFailedError, TurnAnswer
+from dmbot.orchestrator import DMBrain, LLMCallFailedError, TurnAnswer
 from dmbot.runtime import _TurnTiming
 from dmbot.voice.delivery import DeliveryPipeline
 
@@ -187,7 +187,7 @@ def test_a_dead_llm_host_shows_the_error_line_and_speaks_nothing():
     once the pipeline is cleaned up, and the table reads the line the batch path always had."""
     class _DeadBrain(_FakeBrain):
         async def respond_streaming(self, channel_id, **kwargs) -> str:
-            raise StreamFailedError("ConnectError: connection refused")
+            raise LLMCallFailedError("ConnectError: connection refused")
 
         def pending_count(self, channel_id) -> int:
             return 1
@@ -212,3 +212,24 @@ def test_a_dead_llm_host_shows_the_error_line_and_speaks_nothing():
     asyncio.run(go())
     assert rt.sent == ["(Der Spielleiter schweigt — Fehler, siehe Log.)"]
     assert rec.play_order == [] and delivered == []
+
+
+def test_a_dead_llm_host_on_the_batch_path_shows_the_same_line_and_keeps_the_player_line():
+    """``DM_STREAMING=0`` with the real brain: the table reads the same error line, and what was
+    said waits for the next turn (audit B-05, D163)."""
+    class _DeadClient:
+        last_stats = None
+
+        async def chat(self, system, messages, *, options=None):
+            raise ConnectionError("connection refused")
+
+    brain = DMBrain(_DeadClient())
+    brain.add_player_line(1, "Timo", "Ich öffne die Tür.")
+    rt = _stream_runtime(brain, _FakeBridge(_Recorder()), prebuffer=1, transform=None)
+    rt._streaming = False
+    rt._active_vc_id = 1
+    pipe = DeliveryPipeline(rt, post_deliver=None)
+
+    asyncio.run(pipe._auto_dm_turn(SimpleNamespace(id=1), None))
+    assert rt.sent == ["(Der Spielleiter schweigt — Fehler, siehe Log.)"]
+    assert brain.pending_count(1) == 1 and brain.history_messages(1) == []
