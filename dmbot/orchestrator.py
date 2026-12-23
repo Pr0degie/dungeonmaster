@@ -62,6 +62,7 @@ from .llm.stream_assembler import (  # noqa: F401
 # cogs and the tests reach ``TurnAnswer``, ``turn_user_msg`` and the others through this module.
 from .brain.channel import (  # noqa: F401
     ChannelSession,
+    StreamFailedError,
     TurnAnswer,
     _Attempt,
     _markers_dict,
@@ -163,13 +164,13 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
             session.buffer.append((name, text))
 
     def pending_count(self, channel_id: int) -> int:
-        """Player lines waiting for a DM turn — buffered ones and those a paused turn left."""
+        """Player lines waiting for a DM turn — buffered ones and those an unanswered turn left."""
         session = self._session(channel_id)
         with self._lock:
             return len(session.buffer) + sum(len(lines) for _seq, lines in session.held_parts)
 
     def waiting_turn(self, channel_id: int) -> bool:
-        """Whether a turn the paused backend left unanswered still waits: kept player lines, or
+        """Whether a turn the backend left unanswered still waits: kept player lines, or
         dice results nobody narrated. A turn in flight has taken both along, so this is False
         while the call that ended the pause is that very turn. Lines merely buffered (spoken,
         mic not released yet) do not count."""
@@ -211,7 +212,7 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
         if extra_text:
             lines.append(("Spieler", extra_text.strip()))
         fresh = [(n, t) for n, t in lines if has_speakable_content(t)]  # also an empty/noise extra_text
-        # A turn the paused backend left unanswered leads, outside the cap above: the cap drops
+        # A turn the backend left unanswered leads, outside the cap above: the cap drops
         # table-talk noise, and these lines were already chosen as a turn.
         session = self._session(channel_id)
         parts, session.held_parts = sorted(session.held_parts, key=lambda part: part[0]), []
@@ -257,10 +258,11 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
         )
         return user_msg, labels, session.history
 
-    def _hold_turn(self, channel_id: int, turn: _Turn, before: tuple) -> None:
-        """The LLM backend is paused and nothing of ``turn`` was said (ADR 061, amendment
-        2026-11-13 fourth): put its input back so the next turn answers it, and leave the session
-        as if the turn had not been tried (``before``: the last-turn/last-action/replay fields
+    def _hold_turn(self, channel_id: int, turn: _Turn, before: tuple, *, paused: bool = True) -> None:
+        """The LLM backend is paused (ADR 061, amendment 2026-11-13 fourth) or, with
+        ``paused=False``, its stream broke before the first word (ADR 017, amendment 2026-12-23),
+        and nothing of ``turn`` was said: put its input back so the next turn answers it, and
+        leave the session as if the turn had not been tried (``before``: the last-turn/last-action/replay fields
         from before :meth:`_prepare_turn`), so ``!redo`` and the roll router still see the turn
         that was really played.
 
@@ -289,10 +291,11 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
                 # ``before`` was taken while another turn was in flight that has been put aside
                 # too: its input waits in the queues, so ``!redo`` must not run it a second time.
                 session.last_turn, session.last_action, session.last_actions = None, None, []
-        session.turn_held = True
+        session.turn_held = paused
         log.warning(
-            "⏸ LLM backend paused — the turn is kept for later: %d player line(s), %d dice "
-            "result(s), %d GM note(s)", len(turn.held) + len(turn.fresh), len(turn.results), len(turn.notes),
+            "%s — the turn is kept for later: %d player line(s), %d dice result(s), %d GM note(s)",
+            "⏸ LLM backend paused" if paused else "LLM call failed before the first word",
+            len(turn.held) + len(turn.fresh), len(turn.results), len(turn.notes),
         )
 
     async def _refresh_rag(self, channel_id: int, turn: _Turn) -> None:
@@ -328,7 +331,9 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
         """The body of :meth:`respond` (``sink=None``) and :meth:`respond_streaming`: prepare
         the turn from the buffer, refresh the rulebook block, run it through :meth:`_run_turn`.
         ``None`` if there is nothing to respond to — and when the paused backend did not answer:
-        the turn's input is then kept for the next turn (:meth:`_hold_turn`, :meth:`turn_held`)."""
+        the turn's input is then kept for the next turn (:meth:`_hold_turn`, :meth:`turn_held`).
+        A stream that broke before the first word keeps the input too, but raises
+        :class:`StreamFailedError`, so the cog shows its error line."""
         session = self._session(channel_id)
         before = (session.last_turn, session.last_action, session.last_actions,
                   session.replay_turn, session.replay_gen)
@@ -344,6 +349,9 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
         except LLMPausedError:
             self._hold_turn(channel_id, turn, before)
             return None
+        except StreamFailedError:
+            self._hold_turn(channel_id, turn, before, paused=False)
+            raise
         # Written when the turn ends, never when one starts: a turn starting in between must not
         # wipe what the cog is about to read for the turn that was just put aside.
         session.turn_held = False
@@ -390,13 +398,15 @@ class DMBrain(GenerationMixin, SideCallsMixin, OpeningMixin, PendingMixin):
             answer = await self._run_turn(session, last, history, sink=sink, check=check)
             session.turn_held = False
             return answer
-        except LLMPausedError:
-            # The paused backend gave no new answer: the old one stands, with its requests.
+        except (LLMPausedError, StreamFailedError) as exc:
+            # The backend gave no new answer: the old one stands, with its requests.
             if removed:
                 history[idx:idx] = removed
                 last.stored = removed[0]
             session.pending = pending
-            session.turn_held = True
+            session.turn_held = isinstance(exc, LLMPausedError)
+            if not session.turn_held:
+                raise  # the cog shows its error line
             log.warning("⏸ LLM backend paused — the redo is dropped, the previous answer stays")
             return None
 

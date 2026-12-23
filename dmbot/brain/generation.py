@@ -25,7 +25,7 @@ from ..llm.intro_guard import INTRO_RETRY_NUDGE
 from ..llm.stream_assembler import StreamAssembler, finalize_answer_trimmed
 from ..rules.marker import empty_markers
 from ..tts.textsplit import has_speakable_content
-from .channel import ChannelSession, TurnAnswer, _Attempt, _Sink, _Turn
+from .channel import ChannelSession, StreamFailedError, TurnAnswer, _Attempt, _Sink, _Turn
 
 log = logging.getLogger(__name__)
 
@@ -147,10 +147,11 @@ class GenerationMixin:
         """One streamed LLM call — the streaming counterpart of :meth:`_chat_once`. Drives
         ``chat_stream`` through a :class:`StreamAssembler` and speaks sentences via the sink as
         they're ready. Degrades on a mid-stream error — keeps what was spoken, flags the attempt
-        ``errored``, never raises out of a half-spoken turn."""
+        ``errored``, never raises out of a half-spoken turn. An error that left nothing to say
+        and no marker is no answer at all: :class:`StreamFailedError`."""
         system, messages, options = self._build_request(session, user_msg, labels, history_prefix, num_predict=num_predict, temperature=temperature)
         assembler = StreamAssembler(labels, self._profile)
-        errored = False
+        error: Exception | None = None
         spoke_any = False
         agen = self._client.chat_stream(system, messages, options=options)
         with caller_reports_cut():  # the ✂ line is written below, with the dropped characters
@@ -168,9 +169,9 @@ class GenerationMixin:
                 # Raised only before the first delta (the failover's rule): nothing was said, so
                 # this is no half-spoken turn to keep — the caller puts the turn aside.
                 raise
-            except Exception:
-                log.exception("streaming turn failed mid-generation — keeping the partial answer")
-                errored = True
+            except Exception as exc:
+                log.exception("streaming turn failed mid-generation — keeping what there is of the answer")
+                error = exc
             finally:
                 await agen.aclose()  # closes the httpx stream (the client-side stop)
         self.last_llm_stats = self._client.last_stats
@@ -180,7 +181,9 @@ class GenerationMixin:
         session.replay_gen = {"raw": assembler.raw}
         result = assembler.finish()
         self._log_cut(result.dropped)
-        return _Attempt(result.answer, result.markers, list(result.remaining), spoke_any, errored)
+        if error is not None and not (spoke_any or result.answer or any(result.markers.values())):
+            raise StreamFailedError(f"{type(error).__name__}: {error}") from error
+        return _Attempt(result.answer, result.markers, list(result.remaining), spoke_any, error is not None)
 
     def _log_cut(self, dropped: int) -> None:
         """The ✂ line of a turn the backend reported as cut at its output cap or spoken budget,

@@ -23,7 +23,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 
-from dmbot.orchestrator import TurnAnswer
+from dmbot.orchestrator import StreamFailedError, TurnAnswer
 from dmbot.runtime import _TurnTiming
 from dmbot.voice.delivery import DeliveryPipeline
 
@@ -180,3 +180,35 @@ def test_streaming_delivery_journals_the_player_line_its_answer_carries():
     mutable last turn — that one is None here, as after a compaction (review 2026-11-13)."""
     rec, _ = _run_streaming(sentences=["Die Tür springt auf."], user_msg="[Würfel] Timo: Erfolg")
     assert rec.saved_user_msg == "[Würfel] Timo: Erfolg"
+
+
+def test_a_dead_llm_host_shows_the_error_line_and_speaks_nothing():
+    """Audit B-05: the producer's error used to end in the log only. Now it reaches the caller
+    once the pipeline is cleaned up, and the table reads the line the batch path always had."""
+    class _DeadBrain(_FakeBrain):
+        async def respond_streaming(self, channel_id, **kwargs) -> str:
+            raise StreamFailedError("ConnectError: connection refused")
+
+        def pending_count(self, channel_id) -> int:
+            return 1
+
+    rec = _Recorder()
+    rt = _stream_runtime(_DeadBrain([]), _FakeBridge(rec), prebuffer=1, transform=None)
+    rt._streaming = True
+    rt._active_vc_id = 1
+    delivered = []
+
+    async def _post_deliver(*args, **kwargs) -> None:
+        delivered.append(args)
+
+    pipe = DeliveryPipeline(rt, post_deliver=_post_deliver)
+    pipe._synthesize = rec.synthesize
+
+    async def go():
+        await pipe._auto_dm_turn(SimpleNamespace(id=1), None)
+        assert not pipe._narration.locked()  # the next turn may generate
+        assert len(asyncio.all_tasks()) == 1  # no worker left hanging
+
+    asyncio.run(go())
+    assert rt.sent == ["(Der Spielleiter schweigt — Fehler, siehe Log.)"]
+    assert rec.play_order == [] and delivered == []

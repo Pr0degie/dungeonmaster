@@ -32,7 +32,7 @@ from ..discord_ui.flag import FlagView
 from ..discord_ui.scene import SceneChangeView
 from ..discord_ui.zeit import ZeitView
 from ..memory.gametime import MAX_MARKER_ADVANCE_MINUTES, render_time_phase_de
-from ..orchestrator import turn_user_msg
+from ..orchestrator import StreamFailedError, turn_user_msg
 from ..rag.adventure import Scene
 from ..rules.scene_flow import MoveTrigger, resolve_exit
 from ..runtime import (
@@ -641,6 +641,8 @@ class DeliveryPipeline:
         synth→playback pipeline speaks each sentence (synth N+1 while N plays); the Discord text
         post + 🎲 dice button happen at generation-end (mid-playback). Layer-2 mute spans the whole
         answer (not per sentence); pause stops emission cleanly. Returns the stored answer or None.
+        Raises :class:`StreamFailedError` when the LLM call broke before the first word — the
+        brain kept the turn's input, the caller shows its error line.
 
         Each sentence is run through the global intonation transform (`self._rt.speech_transform()`,
         ADR 033) **before synthesis only** — `flach` strips all punctuation (no XTTS babble, D55),
@@ -778,9 +780,12 @@ class DeliveryPipeline:
         dice_task: asyncio.Task | None = None
         marker_tasks: list[tuple[asyncio.Task, str]] = []
         saved_user_msg: str | None = None
+        failed: StreamFailedError | None = None
         try:
             try:
                 await prod  # generation finished (mid-playback) — the full answer is known now
+            except StreamFailedError as exc:
+                failed = exc  # raised below, once the pipeline is cleaned up
             except Exception:
                 log.exception("streaming producer failed")
             finally:
@@ -826,7 +831,7 @@ class DeliveryPipeline:
             for task in (prod, sw, pw):
                 try:
                     await task
-                except asyncio.CancelledError:
+                except (asyncio.CancelledError, StreamFailedError):
                     pass
                 except Exception:
                     log.exception("streaming pipeline task failed during cleanup")
@@ -834,6 +839,8 @@ class DeliveryPipeline:
                 leftover = wav_q.get_nowait()
                 if leftover is not None:
                     _safe_remove(leftover)
+        if failed is not None:
+            raise failed
         if holder["answer"] is not None:
             timing.end = time.monotonic()  # last /speak returned
             timing.log_line()

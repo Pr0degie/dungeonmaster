@@ -11,11 +11,13 @@ from __future__ import annotations
 import asyncio
 
 import httpx
+import pytest
 
 from dmbot.llm.client import _parse_stream_line
 from dmbot.orchestrator import (
     DMBrain,
     StreamAssembler,
+    StreamFailedError,
     _ROLE_LABELS,
     finalize_answer,
 )
@@ -249,3 +251,71 @@ def test_stream_dies_mid_turn_keeps_partial_and_notes_history():
     stored = brain._session(ch).history[-1]["content"]
     assert "[Antwort unterbrochen]" in stored  # the marker note lives in history, not the spoken text
     assert "[Antwort unterbrochen]" not in " ".join(spoken)
+
+
+class _DeadThenAliveClient:
+    """The LLM host is down: ``chat_stream`` raises before the first delta, ``fail`` times."""
+
+    def __init__(self, fail: int) -> None:
+        self.fail = fail
+        self.last_stats = None
+
+    async def chat_stream(self, system, messages, *, options=None):
+        if self.fail:
+            self.fail -= 1
+            raise httpx.ConnectError("connection refused")
+        yield "Die Tür knarrt."
+
+    async def aclose(self) -> None:
+        pass
+
+
+async def _silent(s):
+    raise AssertionError(f"nothing may be spoken: {s!r}")
+
+
+async def _any(s):
+    pass
+
+
+def test_a_stream_dead_before_the_first_word_keeps_the_lines_for_the_next_turn():
+    """Audit B-05: the turn used to end as an empty answer — lines gone, an empty DM message in
+    the history, nothing said at the table."""
+    brain = DMBrain(_DeadThenAliveClient(fail=1))
+    ch = 1
+    brain.add_player_line(ch, "Timo", "Ich öffne die Tür.")
+    brain.add_test_result(ch, "Kampf: Erfolg")
+    with pytest.raises(StreamFailedError):
+        asyncio.run(brain.respond_streaming(ch, on_sentence=_silent))
+    assert brain.history_messages(ch) == []  # no empty pair
+    assert brain.pending_count(ch) == 1 and brain.last_user_msg(ch) is None
+    assert not brain.turn_held(ch)  # that flag means "the game is paused", which it is not
+
+    brain.add_player_line(ch, "Mara", "Ich halte Wache.")
+    assert asyncio.run(brain.respond_streaming(ch, on_sentence=_any)) == "Die Tür knarrt."
+    user = brain.history_messages(ch)[0]["content"]
+    assert user.splitlines() == [
+        "[Würfel] Kampf: Erfolg", "Timo: Ich öffne die Tür.", "Mara: Ich halte Wache."]
+    assert brain.pending_count(ch) == 0
+
+
+def test_a_redo_dead_before_the_first_word_keeps_the_old_answer():
+    client = _DeadThenAliveClient(fail=0)
+    brain = DMBrain(client)
+    ch = 1
+    brain.add_player_line(ch, "Timo", "Ich öffne die Tür.")
+    asyncio.run(brain.respond_streaming(ch, on_sentence=_any))
+    before = brain.history_messages(ch)
+    client.fail = 1
+    with pytest.raises(StreamFailedError):
+        asyncio.run(brain.redo_streaming(ch, on_sentence=_silent))
+    assert brain.history_messages(ch) == before and brain.pending_count(ch) == 0
+    assert asyncio.run(brain.redo_streaming(ch, on_sentence=_any)) == "Die Tür knarrt."
+    assert len(brain.history_messages(ch)) == 2  # still replaced, not stacked
+
+
+def test_an_opening_dead_before_the_first_word_stores_nothing():
+    brain = DMBrain(_DeadThenAliveClient(fail=1))
+    with pytest.raises(StreamFailedError):
+        asyncio.run(brain.respond_opening_streaming(1, "Eröffne.", on_sentence=_silent))
+    assert brain.history_messages(1) == []

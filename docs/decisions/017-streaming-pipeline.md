@@ -62,7 +62,8 @@ whole streamed answer, not flapped per sentence. Pause (ADR 013) stops emission 
 cleanly mid-stream via `should_abort`; resume doesn't replay (the turn just ends early, history
 holds the canonical partial). A mid-stream httpx error keeps what was spoken, logs loudly, and
 appends the partial answer to history with a `… [Antwort unterbrochen]` note (the note is never
-spoken). `!redo` has its own streaming path.
+spoken). `!redo` has its own streaming path. An error *before the first word* is a different case
+since 2026-12-23, see the amendment.
 
 ## Alternatives
 
@@ -89,3 +90,21 @@ spoken). `!redo` has its own streaming path.
 - **To verify live:** `[latency] first_audio=` markedly below the old (`trigger→llm_done + tts`)
   silent gap; the spoken answer still clean (no preamble / 'Was tut ihr?' / markers); pause + redo
   behave; `DM_STREAMING=0` reproduces the old single-WAV path.
+
+## Amendment (2026-12-23, D159) — a stream that dies before the first word is not an answer
+
+With streaming on, a call that raised before its first delta (Ollama down) ended as an empty
+answer: nothing at the table, the player lines gone, an empty DM message in the history (audit
+2026-12-23, B-05). Tobi's decision: show a visible error line and keep the lines for the next turn.
+
+- `_stream_once` raises `StreamFailedError` when the stream broke and left nothing to say and no
+  marker. Anything already said keeps the rule above (partial answer, `[Antwort unterbrochen]`).
+- The turn's input goes back through the mechanism of the Claude pause (`DMBrain._hold_turn`,
+  ADR 061, fourth amendment): player lines, dice results and GM notes lead the next turn, the
+  history gets no entry. A failed `!redo` leaves the old answer standing.
+- `_deliver_streaming` raises it once the pipeline is cleaned up; its callers post the error line
+  they already had for the batch path ("(Der Spielleiter schweigt — Fehler …)").
+- The Claude pause itself is unchanged: it keeps the turn silently and posts its own ⏸ notice.
+- The batch path (`DM_STREAMING=0`, `nahtlos`) shows the same line but still drops the lines; the
+  decision was about the streaming path.
+- Live-unverified.

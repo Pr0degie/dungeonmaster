@@ -33,6 +33,12 @@ def turn_user_msg(answer: object) -> str | None:
     return getattr(answer, "user_msg", None)
 
 
+class StreamFailedError(RuntimeError):
+    """The streamed LLM call broke before it gave anything to say (a dead host, a dropped
+    connection). Nothing was spoken, so the turn counts as not answered: its input is kept for
+    the next turn, history gets no entry, and the cog shows the table an error line."""
+
+
 @dataclass(eq=False)
 class _Turn:
     """A turn's input, kept so ``!redo`` can re-generate it, plus the user message it stored in
@@ -42,8 +48,8 @@ class _Turn:
     user_msg: str
     labels: list[str]
     stored: dict[str, str] | None = None
-    # What _prepare_turn took out of the session for this turn, so a turn the paused backend
-    # could not answer can put it back (:meth:`DMBrain._hold_turn`): the lines an earlier
+    # What _prepare_turn took out of the session for this turn, so a turn the backend (paused, or
+    # dead before the first word) could not answer can put it back (:meth:`DMBrain._hold_turn`): the lines an earlier
     # unanswered turn had left (``held``, kept under ``held_seq``), the newly drained ones
     # (``fresh``), dice results, notes. ``seq`` orders the turns of a channel as they were prepared.
     seq: int = 0
@@ -104,12 +110,12 @@ class ChannelSession:
     # Test results fed back in (engine roll → narrate consequence): prepended to the next turn,
     # exempt from the player-line cap.
     test_results: list[str] = field(default_factory=list)
-    # The player lines of the turn the paused backend did not answer (ADR 061, amendment
-    # 2026-11-13 fourth), as ``(turn seq, lines)``. They lead the next turn in the order they
+    # The player lines of the turn the backend did not answer — paused (ADR 061, amendment
+    # 2026-11-13 fourth) or dead before the first word (ADR 017, amendment 2026-12-23) — as ``(turn seq, lines)``. They lead the next turn in the order they
     # were said and are exempt from the player-line cap; what is said after them goes through
     # ``buffer`` and the cap as always. More than one entry only when several turns were in
     # flight as the backend failed. ``turn_held`` says the channel's latest finished turn attempt
-    # ended that way (the cog's "nothing to answer" is then wrong).
+    # ended in the pause (the cog's "nothing to answer" is then wrong).
     held_parts: list[tuple[int, list[tuple[str, str]]]] = field(default_factory=list)
     turn_seq: int = 0
     turn_held: bool = False
