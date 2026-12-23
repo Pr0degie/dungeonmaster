@@ -1,5 +1,5 @@
-"""`!join` on a state.json the bot cannot read (audit 2026-12-23, B-07): refused with a visible
-line before the bot enters the voice channel, and the file stays exactly as it is."""
+"""When `!join` is refused before the bot enters the voice channel: a state.json it cannot read
+(audit 2026-12-23, B-07; the file stays exactly as it is) and a session in another server (B-14)."""
 
 from __future__ import annotations
 
@@ -42,6 +42,7 @@ def _join(tmp_path):
     rt = make_runtime(_state_path=lambda cid: tmp_path / "state.json")
     cog = VoiceCog.__new__(VoiceCog)
     cog._rt = rt
+    cog.bot = SimpleNamespace(voice_clients=[])
     voice = SimpleNamespace(channel=SimpleNamespace(id=7, name="Tisch", connect=connect))
     ctx = SimpleNamespace(author=SimpleNamespace(voice=voice), voice_client=None, send=send,
                           channel=SimpleNamespace(id=8))
@@ -67,3 +68,14 @@ def test_a_missing_or_readable_state_file_joins_as_before(tmp_path, content) -> 
     with pytest.raises(ConnectionError):
         asyncio.run(cog.join.callback(cog, ctx))
     assert len(connects) == 1 and sent == []
+
+
+def test_join_is_refused_while_a_session_runs_in_another_server(tmp_path) -> None:
+    """Audit B-14: the runtime holds one session. A second `!join` elsewhere took over its sink and
+    channel; the first server kept the voice connection and lost the pipeline."""
+    cog, ctx, connects, sent, rt = _join(tmp_path)
+    cog.bot.voice_clients.append(object())
+    rt._active_vc_id = 4242
+    asyncio.run(cog.join.callback(cog, ctx))
+    assert connects == [] and rt._active_vc_id == 4242
+    assert len(sent) == 1 and "anderen Server" in sent[0]

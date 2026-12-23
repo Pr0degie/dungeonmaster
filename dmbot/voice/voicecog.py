@@ -184,8 +184,8 @@ class VoiceCog(commands.Cog):
         if voice is None or voice.channel is None:
             return  # the caller sits in no voice channel — just run the command
         async with self._auto_join_lock:
-            if ctx.voice_client is not None:
-                return
+            if ctx.voice_client is not None or self.bot.voice_clients:
+                return  # already in voice — here, or with a running session in another server
             log.info("auto-join before !%s (%s is in '%s')", command.name,
                      getattr(ctx.author, "display_name", ctx.author), voice.channel.name)
             try:
@@ -204,6 +204,11 @@ class VoiceCog(commands.Cog):
 
         if ctx.voice_client is not None:
             await ctx.send("Ich bin schon in einem Voice-Channel. Nutze zuerst `!leave`.")
+            return
+        # The runtime holds one session (channel, sink, text channel). A second one in another
+        # server would take them over and leave the first in voice without a pipeline (audit B-14).
+        if self.bot.voice_clients:
+            await ctx.send("Ich spiele gerade auf einem anderen Server — dort zuerst `!leave`.")
             return
 
         channel = voice_state.channel

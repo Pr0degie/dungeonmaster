@@ -16,6 +16,7 @@ def _cog(*, enabled: bool = True, join_fails: bool = False):
     cog = VoiceCog.__new__(VoiceCog)
     cog._rt = SimpleNamespace(_auto_join=enabled)
     cog._auto_join_lock = asyncio.Lock()
+    cog.bot = SimpleNamespace(voice_clients=[])
 
     async def fake_join(self, ctx):
         if join_fails:
@@ -65,6 +66,13 @@ def test_the_switch_turns_it_off() -> None:
 def test_a_failed_join_never_blocks_the_command() -> None:
     cog, _ = _cog(join_fails=True)
     asyncio.run(cog.auto_join(_ctx("test")))  # no exception: the command still runs
+
+
+def test_no_auto_join_while_a_session_runs_in_another_server() -> None:
+    cog, joined = _cog()
+    cog.bot.voice_clients.append(object())  # connected, but not in this command's guild
+    asyncio.run(cog.auto_join(_ctx("roll")))
+    assert joined == []
 
 
 def test_two_quick_commands_join_only_once() -> None:
