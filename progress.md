@@ -52,6 +52,8 @@ gegen Code, Fehler und Sicherheit, toter Code. Befunde mit Ort, Schwere und Stat
 in einer Cloud-Sitzung ohne den Projekt-Stack: `uv run dm-check` startet dort nicht (Lock nur für Windows),
 stattdessen liefen ruff (F) und die Suite direkt (Ausgang: 1661 grün, 1 übersprungen, 4 xfail). Nicht
 gelaufen: `dm-eval`, nichts am Tisch.
+- **`!lore` liest nur noch aus `data/lore/`** (B-01): das Thema wurde aus der Nachricht zu einem Pfad gebaut,
+  `!lore ../…` zeigte jede `.md`-Datei auf der Platte. Jetzt zählt nur die Dateiliste des Ordners. Zwei Tests.
 
 **`dm-check` in zwei Stufen, Hook beim Push (2026-12-08, D158).** `uv run dm-check` läuft jetzt ohne
 `dm-eval` (ruff + Suite), `uv run dm-check --full` mit. Der Merkzettel trägt die Stufe; `tools/hooks/pre-commit`

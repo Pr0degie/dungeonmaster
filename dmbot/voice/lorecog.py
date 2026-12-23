@@ -16,7 +16,7 @@ from discord.ext import commands
 
 from ..discord_ui.rules import RulesView
 from ..discord_ui.lore_read import LoreReadView
-from ..rag.lore import available_topics, lore_pages
+from ..rag.lore import available_topics, lore_pages, topic_path
 from ..runtime import SessionRuntime, _DATA_DIR
 
 log = logging.getLogger(__name__)
@@ -47,15 +47,16 @@ class LoreCog(commands.Cog):
         if head == "tts":
             await self._lore_speak(ctx, lore_dir, rest.strip() or "imperium")
             return
-        if not topic or (lore_dir / f"{topic}.md").is_file():
+        # A topic is one of the folder's own files (topic_path) — never a path built from the message.
+        if not topic or topic_path(lore_dir, topic) is not None:
             await self._lore_rundown(ctx, lore_dir, topic or "imperium")
             return
         await self._lore_question(ctx, arg)
 
     async def _lore_rundown(self, ctx: commands.Context, lore_dir, topic: str) -> None:
         """The paged ◀/▶ view over data/lore/<topic>.md (the original !lore mode)."""
-        path = lore_dir / f"{topic}.md"
-        if not path.is_file():
+        path = topic_path(lore_dir, topic)
+        if path is None:
             topics = available_topics(lore_dir)
             hint = ", ".join(f"`{t}`" for t in topics) if topics else "—"
             await ctx.send(f"Kein Lore-Thema `{topic}`. Verfügbar: {hint}")
@@ -77,8 +78,8 @@ class LoreCog(commands.Cog):
         if not self._rt._tts_enabled:
             await ctx.send("Keine TTS-Stimme geladen (siehe SETUP B5).")
             return
-        path = lore_dir / f"{topic}.md"
-        if not path.is_file():
+        path = topic_path(lore_dir, topic)
+        if path is None:
             topics = available_topics(lore_dir)
             hint = ", ".join(f"`{t}`" for t in topics) if topics else "—"
             await ctx.send(f"Kein Lore-Thema `{topic}`. Verfügbar: {hint}")

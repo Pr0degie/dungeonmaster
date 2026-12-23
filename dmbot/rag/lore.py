@@ -76,3 +76,18 @@ def available_topics(lore_dir: Path) -> list[str]:
     if not lore_dir.is_dir():
         return []
     return sorted(p.stem for p in lore_dir.glob("*.md"))
+
+
+def topic_path(lore_dir: Path, topic: str) -> Path | None:
+    """The file ``!lore <topic>`` shows, or None if ``topic`` is no lore topic.
+
+    The topic comes straight from a Discord message, so it is matched against the folder's own
+    ``*.md`` listing (case-insensitively) and never joined into a path: ``../x`` or an absolute
+    path cannot reach a file outside ``data/lore/``."""
+    key = (topic or "").strip().casefold()
+    if not key or not lore_dir.is_dir():
+        return None
+    for path in sorted(lore_dir.glob("*.md")):
+        if path.is_file() and path.stem.casefold() == key:
+            return path
+    return None
