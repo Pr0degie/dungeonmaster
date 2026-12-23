@@ -33,6 +33,9 @@ EMBED_MODEL = "bge-m3"
 CHUNK_CHARS = 1600  # ≈ 400 tokens of German/English prose
 EMBED_BATCH = 32
 
+# The store the bot reads (runtime.py), independent of the directory a tool is started from.
+DEFAULT_DB = Path(__file__).resolve().parents[2] / "data" / "vectordb" / "rag.db"
+
 # Lines that are layout noise in pdf_to_md output: omitted pictures and bare page numbers.
 _NOISE = re.compile(r"^\s*(\*\*==> picture .*<==\*\*|\d{1,3}|[IVX]+)\s*$")
 
@@ -171,7 +174,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Ingest a markdown book into the RAG store.")
     parser.add_argument("md", type=Path, help="markdown file (from tools/pdf_to_md.py)")
     parser.add_argument("--source", default="rulebook", help="source tag (default: rulebook)")
-    parser.add_argument("--db", type=Path, default=Path("data/vectordb/rag.db"))
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB,
+                        help="the store (default: the repo's data/vectordb/rag.db, whatever the working dir)")
     parser.add_argument("--host", default=None, help="Ollama host (default: OLLAMA_HOST env)")
     parser.add_argument("--model", default=EMBED_MODEL, help=f"embedding model (default: {EMBED_MODEL})")
     args = parser.parse_args()

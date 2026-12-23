@@ -358,3 +358,19 @@ def test_compaction_events_are_invisible_to_the_ingest(tmp_path) -> None:
     history_store.append_turn(p, ts="t2", user_msg="Timo: b", answer="A2")
     assert [(r["user_msg"], r["answer"]) for r in load_journal(p)] == [
         ("Timo: a", "A1"), ("Timo: b", "A2")]
+
+
+def test_the_store_default_is_the_repos_whatever_the_working_dir(tmp_path, monkeypatch) -> None:
+    """Audit B-11: from another directory `--wipe-debug` archived the `.debug` files (their default
+    was absolute) and then wiped a store that is not there (its default was relative)."""
+    from dmbot.rag import ingest_session
+
+    seen = {}
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
+    monkeypatch.setattr(ingest_session, "reset_debug_sandbox",
+                        lambda channel, **kw: seen.update(kw) or 0)
+    monkeypatch.chdir(tmp_path)
+    assert ingest_session.main(["--wipe-debug", "42"]) == 0
+    repo = Path(ingest_session.__file__).resolve().parents[2]
+    assert seen["db_path"] == repo / "data" / "vectordb" / "rag.db"
+    assert seen["sessions_dir"] == repo / "data" / "sessions"

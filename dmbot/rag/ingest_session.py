@@ -39,7 +39,7 @@ from pathlib import Path
 
 import sqlite_vec
 
-from .ingest import CHUNK_CHARS, EMBED_MODEL, embed_texts, ensure_schema
+from .ingest import CHUNK_CHARS, DEFAULT_DB, EMBED_MODEL, embed_texts, ensure_schema
 
 log = logging.getLogger(__name__)
 
@@ -403,7 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--channel", default=None,
                         help="channel id (default: the session dir's name)")
-    parser.add_argument("--db", type=Path, default=Path("data/vectordb/rag.db"))
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB,
+                        help="the store (default: the repo's data/vectordb/rag.db, whatever the working dir)")
     parser.add_argument("--host", default=None, help="Ollama host (default: OLLAMA_HOST env)")
     parser.add_argument(
         "--wipe-debug", metavar="CHANNEL_ID", default=None,
