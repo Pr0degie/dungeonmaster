@@ -16,6 +16,11 @@ Ohne --apply wird nur gezeigt, was passieren würde. Mit --apply:
     `history.<stamp>.jsonl` im Ordner würde beim nächsten !join eingelesen),
   * `history.jsonl` behält nur die Records davor.
 
+ACHTUNG (Stand 2026-12-23): Der Stichtag ist fest, und die echte Kampagne lief danach
+weiter. Auf dem Session-Ordner der laufenden Kampagne schneidet --apply heute ALLE Records
+seit dem 15.08. heraus, also die ganze Kampagne seitdem. Erst ohne --apply laufen lassen
+und den Bericht lesen: „entfernen“ darf nur die Records des Debug-Abends zählen.
+
 `state.json` wird nur geprüft, nie geschrieben — der Abend hat keine Marker ausgelöst
 (kein Szenenwechsel, keine Uhr, keine Flag), also sollte dort nichts zu reparieren sein.
 Der Bericht sagt es dir.

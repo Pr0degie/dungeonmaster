@@ -129,8 +129,10 @@ here is its contract, which DMbot calls:
   would cut; `--apply` backs up to `history.jsonl.bak`, keeps the records before the cutoff
   date, and parks the rest **outside** the session folder — a `history.<stamp>.jsonl` left
   inside would be ingested on the next `!join`. Idempotent, and it lists the folder so a
-  rotated archive from the bad evening shows up. Dated one-off: delete it once both machines
-  are clean. Never edit a journal in place without a backup — it is also the golden-transcript
+  rotated archive from the bad evening shows up. Dated one-off, kept on Tobi's decision of
+  2026-12-23. **The cutoff is fixed and the campaign went on after it: on a live session folder
+  `--apply` now cuts every record since 2026-08-15. Run it without `--apply` first and read the
+  report.** Never edit a journal in place without a backup — it is also the golden-transcript
   source (ADR 046).
 
 ## RAG (`dmbot/rag/`)
