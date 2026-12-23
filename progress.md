@@ -19,9 +19,10 @@ is on-demand._
   `voice/dicecog.py` 1442 → 720 (`voice/npccog.py`, Paket `voice/dice/`). Einzige neue Logik: die Naht
   `DiceCog._prepare_throw`. „Last session“.
 - **Suite:** `uv run dm-check --full` grün am 08.12. (Stand D158, PC) — 1662 Tests, 4 xfail; ruff (F) sauber;
-  `dm-eval` ohne Abweichung. Damit sind D157 und D158 geprüft. Seit D158: `uv run dm-check` = ruff + Suite,
+  `dm-eval` ohne Abweichung. Damit sind D157 und D158 geprüft. Die Audit-Commits vom 23.12. (vier in `dmbot/`) sind nur mit
+  ruff + Suite geprüft (1674 grün, Cloud); `dm-eval` steht dafür aus. Seit D158: `uv run dm-check` = ruff + Suite,
   `--full` (+ `dm-eval`) nur auf Zuruf; der Hook läuft beim Push und überspringt bei passendem vollem Stempel.
-- **Live-unverifiziert:** D157 (`rag=` in der `[latency]`-Zeile ansehen, vor allem beim ersten Zug nach einer
+- **Live-unverifiziert:** Audit 23.12.: Einmal-Knöpfe (B-03), Satzende beim Knopf-Loslassen (B-04). D157 (`rag=` in der `[latency]`-Zeile ansehen, vor allem beim ersten Zug nach einer
   Pause). D151–D155 (Prüfpunkte W7, F11, W8, W4 im Beipackzettel
   [phase-11-abend.md](docs/phase-11-abend.md), „Nächster Lauf“). Aus D140–D147 noch offen: F2 (nur die
   Hängeschleife belegt), F4, F6, F7, F9, F10, W2, W3, W6 (Schicksal nach Fehlschlag). Dazu D139 (Pause statt
@@ -48,10 +49,10 @@ _Ältere Current-focus-Blöcke: siehe [docs/progress-archive.md](docs/progress-a
 
 **Repo-Audit (2026-12-23).** Am Tisch ändert sich nichts. Das ganze Repo wurde auf drei Dinge geprüft: Doku
 gegen Code, Fehler und Sicherheit, toter Code. Befunde mit Ort, Schwere und Status stehen in
-[audit-2026-12-23.md](docs/audit-2026-12-23.md); die Datei wird während des Audits fortgeschrieben. Gelaufen
-in einer Cloud-Sitzung ohne den Projekt-Stack: `uv run dm-check` startet dort nicht (Lock nur für Windows),
-stattdessen liefen ruff (F) und die Suite direkt (Ausgang: 1661 grün, 1 übersprungen, 4 xfail). Nicht
-gelaufen: `dm-eval`, nichts am Tisch.
+[audit-2026-12-23.md](docs/audit-2026-12-23.md): 46 Befunde, 16 behoben, 11 brauchen eine Entscheidung von
+Tobi, der Rest ist offen notiert. Gelaufen in einer Cloud-Sitzung ohne den Projekt-Stack: `uv run dm-check`
+startet dort nicht (Lock nur für Windows), stattdessen liefen ruff (F) und die Suite direkt (vorher 1661
+grün, nachher 1674; 1 übersprungen, 4 xfail). Nicht gelaufen: `dm-eval`, nichts am Tisch.
 - **`!lore` liest nur noch aus `data/lore/`** (B-01): das Thema wurde aus der Nachricht zu einem Pfad gebaut,
   `!lore ../…` zeigte jede `.md`-Datei auf der Platte. Jetzt zählt nur die Dateiliste des Ordners. Zwei Tests.
 - **`!roll` hat eine Obergrenze** (B-02): höchstens 100 Würfel mit je höchstens 1.000.000 Seiten;
