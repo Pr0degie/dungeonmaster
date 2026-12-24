@@ -366,8 +366,8 @@ Stand (Start 27.11., 16:00) kennt weder D151–D155 noch die Zerlegung von `memo
 (Pfandhalle, Tag 1, 23:06, Recap vom `!wrap`): darauf weiterspielen, dann prüft `!j` gleich das Laden eines
 bestehenden Spielstands. `characters.local.json` enthält Fridolin, Gellicus und Rektalus.
 
-**Nachtrag 24.12.:** Die Checkliste enthält D157 und das Repo-Audit vom 23.12. (D159–D163) nicht. Deren Live-Punkte
-stehen im State header von [progress.md](../progress.md), „Live-unverifiziert“.
+**Nachtrag 24.12.:** D157 und das Repo-Audit vom 23.12. (D159–D163) sind dazugekommen, als Handgriffe A1 bis A6
+unter der Checkliste (Entscheidung von Tobi, 24.12.).
 
 **Ablauf:** `!j` → die vier Kontrollbefehle aus „Beim Start“ → `!start` → spielen (Teil A) → `!wrap` → Teil B
 (Pause-Probe, zehn Minuten) → Bot stoppen, mir Bescheid geben („werte den letzten Lauf aus“). Zu sichern ist nichts:
@@ -376,8 +376,8 @@ die Logs bleiben bis zum nächsten Start in `logs\` und wandern dann nach `logs\
 ### Checkliste — alles, was dieser Lauf zeigen muss
 
 Eine Zeile je Handgriff, in Spielreihenfolge. Die rechte Spalte nennt, was der Handgriff prüft; die Einzelheiten
-und Beweis-Logzeilen stehen in den Tabellen von Teil A und B darunter. Wer diese Liste abarbeitet, hat alles
-bis zum 27.11. Offene berührt.
+und Beweis-Logzeilen stehen in den Tabellen von Teil A und B darunter. Wer diese Liste und A1 bis A6 darunter
+abarbeitet, hat alles Offene berührt.
 
 | # | Was du tust | Was es prüft |
 |---|---|---|
@@ -397,7 +397,20 @@ bis zum 27.11. Offene berührt.
 | 14 | Teil B: Pause-Probe mit der Firewall-Regel, danach die Regel wieder aufheben | Pause statt Nemo (D139), noch nie gespielt |
 | 15 | zum Schluss: jeder sagt drei Sätze; Verbrauch auf claude.ai ansehen | Urteil des Tisches (F10); Zusatzanfrage der CLI (F6) |
 
-**Nur wenn die Lage von selbst eintritt:** `!redo` nach zwei gleichen Zeilen (N3), ein Zug während des
+**Dazu aus D157 und dem Audit vom 23.12.** Die Spalte „Wann“ nennt den Platz in der Liste oben.
+
+| # | Wann | Was du tust | Gut, wenn |
+|---|---|---|---|
+| A1 | vor 2, noch vor dem ersten `!j` | in `data\sessions\<channel-id>\` die Spielstandsdatei (`state.debug.json`, ohne Debug-Kampagne `state.json`) **zuerst kopieren**, dann das Original öffnen, die erste `{` löschen, speichern; `!j`. Danach die Kopie zurücklegen | „⛔ **Spielstand nicht lesbar** — ich trete nicht bei …“ mit dem Dateinamen, der Bot bleibt draußen, die Datei ist unverändert (D161). Mit der Kopie klappt `!j` |
+| A2 | bei 4 | den Mikro-Knopf direkt mit dem letzten Wort loslassen, ohne Pause danach | das letzte Wort steht im Transkript (Audit B-04) |
+| A3 | bei 5 | zwei Leute tippen gleichzeitig auf **denselben** 🎲-Knopf | genau ein Wurf und ein Ergebnis (Audit B-03) |
+| A4 | bei 10 | `!quest`; dann `!quest erledigt <Titel>` für einen Auftrag, der nicht das 🎯-Ziel ist; später `!leave`, `!j`, `!quest` | die offenen Aufträge erscheinen, „✅ Auftrag erledigt: …“, und der Auftrag bleibt auch nach dem neuen `!j` zu (D162) |
+| A5 | nach einer Spielpause von über fünf Minuten | ein normaler Zug, danach eine Probe | `rag=` in der `[latency]`-Zeile des ersten Zugs notieren (kostet das Nachschlagen Zeit?); die Zeile der Würfel-Erzählung hat kein `rag=` (D157) |
+| A6 | nach 14, wenn die Firewall-Regel wieder weg ist | `!backend ollama`, Ollama beenden, eine Zeile sprechen; dann Ollama starten und noch eine Zeile sprechen; zum Schluss `!backend auto`. Wer mag, dasselbe noch einmal nach einem Neustart mit `DM_STREAMING=0` | erst „(Der Spielleiter schweigt — Fehler, siehe Log.)“, dann eine Antwort, die auch die erste Zeile aufgreift (D159; mit `DM_STREAMING=0`: D163) |
+
+**Nur wenn die Lage von selbst eintritt:** Claude verstummt mitten im Satz: nach 120 s endet der Zug mit der
+halben Antwort, der nächste läuft normal (D160). `!j` auf einem zweiten Server, während hier gespielt wird, wird
+abgelehnt (Audit B-14; nur falls der Bot auf zwei Servern ist). `!redo` nach zwei gleichen Zeilen (N3), ein Zug während des
 Auto-Recaps (N4), ein Opening mitten in der Sitzung (N7), der Sprachbefehl (N8), kein zweiter Zug zum selben
 offenen Moment (F2).
 

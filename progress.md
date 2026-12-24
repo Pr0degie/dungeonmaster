@@ -140,9 +140,9 @@ Textvergleich D146/D147)“; Ergebnis des Abends im Beipackzettel [phase-11-aben
 ## Next concrete step
 
 **Bot neu starten, dann ein Lauf, der alles vom 27.11. zusammen prüft.** Der laufende Bot (Start 27.11., 16:00)
-kennt weder D151–D155 noch die drei Zerlegungen, D157 und das Audit vom 23.12. (D159–D163). Die Live-Punkte aus D157
-und dem Audit fehlen in der Checkliste, sie stehen oben unter „Live-unverifiziert“. Abzuarbeiten ist die Checkliste im Beipackzettel
-[phase-11-abend.md](docs/phase-11-abend.md), „Nächster Lauf“: 15 Handgriffe in Spielreihenfolge. Sie deckt
+kennt weder D151–D155 noch die drei Zerlegungen, D157 und das Audit vom 23.12. (D159–D163). Abzuarbeiten ist die Checkliste im Beipackzettel
+[phase-11-abend.md](docs/phase-11-abend.md), „Nächster Lauf“: 15 Handgriffe in Spielreihenfolge, dazu
+A1–A6 für D157 und das Audit (seit 24.12.). Sie deckt
 F11, W7, W8 und W4 (D151–D155), die offenen F2, F4, F6, F7, F9, F10, W2, W3, W6 und je Zerlegung die Stellen,
 die ihr Code berührt (`state.py`: Laden und Buchen; `orchestrator.py`: Zug, `!redo`, Opening, `!wrap`, `!rules`;
 `dicecog.py`: Schicksals-Neuwurf mit zweitem Wurf, Manifestation mit Schaden, Zielauswahl, die NSC-Kommandos und
