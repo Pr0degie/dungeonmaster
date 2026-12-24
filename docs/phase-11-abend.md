@@ -366,6 +366,9 @@ Stand (Start 27.11., 16:00) kennt weder D151–D155 noch die Zerlegung von `memo
 (Pfandhalle, Tag 1, 23:06, Recap vom `!wrap`): darauf weiterspielen, dann prüft `!j` gleich das Laden eines
 bestehenden Spielstands. `characters.local.json` enthält Fridolin, Gellicus und Rektalus.
 
+**Nachtrag 24.12.:** Die Checkliste enthält D157 und das Repo-Audit vom 23.12. (D159–D163) nicht. Deren Live-Punkte
+stehen im State header von [progress.md](../progress.md), „Live-unverifiziert“.
+
 **Ablauf:** `!j` → die vier Kontrollbefehle aus „Beim Start“ → `!start` → spielen (Teil A) → `!wrap` → Teil B
 (Pause-Probe, zehn Minuten) → Bot stoppen, mir Bescheid geben („werte den letzten Lauf aus“). Zu sichern ist nichts:
 die Logs bleiben bis zum nächsten Start in `logs\` und wandern dann nach `logs\archive\runs\`.
@@ -374,7 +377,7 @@ die Logs bleiben bis zum nächsten Start in `logs\` und wandern dann nach `logs\
 
 Eine Zeile je Handgriff, in Spielreihenfolge. Die rechte Spalte nennt, was der Handgriff prüft; die Einzelheiten
 und Beweis-Logzeilen stehen in den Tabellen von Teil A und B darunter. Wer diese Liste abarbeitet, hat alles
-Offene berührt.
+bis zum 27.11. Offene berührt.
 
 | # | Was du tust | Was es prüft |
 |---|---|---|

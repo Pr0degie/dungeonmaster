@@ -29,7 +29,7 @@ not baked into the DM.
 - **Separate determinism from the LLM.** Dice, success levels and turn order are
   computed by *code*, not the language model. The LLM narrates, the code rolls.
 - **Latency is acceptable, not irrelevant.** A "thinking" DM may take a few seconds;
-  the chain is still kept lean (LAN instead of cloud, streaming TTS later).
+  the chain is still kept lean (LAN instead of cloud, streaming TTS).
 
 ---
 
@@ -204,6 +204,10 @@ httpx POST {wav_path} to Bot A /speak, sequentially  (layer-2 mute, if on, spans
 > rest is still generating, so time-to-first-audio drops from "whole generation + whole synthesis"
 > to "first sentence". The stored history is byte-identical to the non-streaming path (one
 > `finalize_answer_trimmed` chain shared by both). `DM_STREAMING=0` = the old single-WAV-per-turn path.
+> An LLM call that fails before the first word is no answer on either path: the table reads an error
+> line (in a Claude pause the ⏸ notice instead) and the turn's player lines, dice results and notes wait
+> for the next turn (D159/D163). A Claude stream that goes silent for 120 s while speaking ends with the
+> partial answer (D160, ADR 061).
 
 > **Consistency guard (ADR 045, `DM_CONSISTENCY_GUARD=1`).** Before a batch-path answer reaches
 > TTS/post, deterministic code (`llm/consistency.py`, no LLM judge) checks it against the world
@@ -353,8 +357,9 @@ after the recap and before the history.
 >   `equipment` and `weapons` names, deduped; the prompt's state block lists it per character as
 >   `Ausrüstung`, D122),
 >   then written by code on **every** change (atomic temp + `os.replace`) so an HP change survives
->   a restart. Reset a session by deleting it. Per-channel and git-ignored (only the `_example`
->   party is checked in).
+>   a restart. Reset a session by deleting it; an unreadable one makes
+>   `!join` refuse and stays untouched (D161). Per-channel and git-ignored
+>   (checked in are only party files: `_example`, `_default` and the live channel's `characters.json`).
 > - **`data/sessions/<channel>/history.jsonl`** — the **conversation autosave** (`dmbot/memory/history.py`,
 >   D41, `DM_AUTOSAVE=1`): append-only, one JSON line per completed DM turn (`{ts, user_msg, answer,
 >   redo}`), written off the event loop after every turn. **Restored** into an empty in-memory
@@ -732,8 +737,8 @@ fixed the markers.
 ## 11. Risks & sticking points (honest)
 
 - **Latency chain:** hear → VAD → STT → LLM → TTS → bridge → playback adds up.
-  Mitigation: LAN/Tailscale instead of cloud, smaller Whisper model, later
-  sentence-by-sentence streaming TTS.
+  Mitigation: LAN/Tailscale instead of cloud, smaller Whisper model,
+  sentence-by-sentence streaming TTS (ADR 017).
 - **Feedback loop:** without the user-ID filter, DMbot transcribes its own DM voice →
   mandatory mitigation.
 - **`discord-ext-voice-recv`:** less well-trodden than plain discord.py — the only real

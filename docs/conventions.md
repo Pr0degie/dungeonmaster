@@ -36,7 +36,8 @@ here is its contract, which DMbot calls:
   failed Claude means is the pair's decision (`DM_LLM_ON_FAILURE`): `pause` (default) raises
   `LLMPausedError` and asks nobody else, `fallback` re-issues the call on Ollama. A new call
   site needs no backend check — but one that consumes input it cannot get back (player lines)
-  must put it back on `LLMPausedError`, as the turn core does (`DMBrain._hold_turn`). **Tier
+  must put it back on `LLMPausedError`, as the turn core does (`DMBrain._hold_turn`; since D159/D163 also
+  when the call itself fails before the first word, `LLMCallFailedError`). **Tier
   rule:** a `format` schema → aux model (Haiku), anything else → narration model (Opus); never
   pass a model name from a call site. A new side call that wants Haiku must carry a schema.
   History goes into the prompt as a transcript labelled `Spieler:` / `Spielleitung:` — those
@@ -286,8 +287,8 @@ hier (ich schlage `/simplify` vor, wenn ein Batch die Trigger trifft)._
   fields=<schema fields> in=… cache=… out=… turns=… spawn=…ms api=…ms total=…ms` from
   `ClaudeClient` — the call's own tokens; `fields` tells the callers apart (ADR 061, amendment
   2026-11-13, third).
-- Keep the latency chain lean (LAN/Tailscale). Streaming TTS is a later optimization, not
-  an MVP must.
+- Keep the latency chain lean (LAN/Tailscale). Streaming TTS is in and on by default
+  (`DM_STREAMING=1`, ADR 017).
 - **Two machines drift** — the must-haves that git doesn't carry (`data/adventures/`,
   `rag.db`, `.env` keys): run `uv run dm-sync` on both and diff the
   `[sync]` blocks; the differing line is what to send over / rebuild (details:

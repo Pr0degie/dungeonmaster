@@ -63,7 +63,8 @@ sessions). The old per-phase model table is retired — the project is past thos
 ### Phase 4 — STT (faster-whisper)
 **Goal:** utterance → text.
 - Wire in faster-whisper (small/medium), log the transcript.
-- **Windows:** put cuDNN/cuBLAS DLLs on the `PATH`, otherwise GPU inference won't start.
+- **Windows:** GPU inference needs the cuDNN/cuBLAS DLLs; they come from the `nvidia-*-cu12` wheels and are
+  loaded in code, no `PATH` entry (`SETUP.md` B3).
 - **Verification:** a spoken German sentence appears correctly as text in the log.
 
 ### Phase 5 — LLM wiring + DM persona
@@ -130,9 +131,9 @@ Roughly prioritized, deliberately not fully planned yet:
   Flutter/web stack.)
 - **Finetuning the LLM.** LoRA on collected session logs for a more consistent Eisenhorn
   style and IM rule knowledge in German. Requires enough play material.
-- **Latency optimization.** Sentence-by-sentence streaming TTS so the DM starts speaking
-  before the whole answer is finished.
-- **Wake word / push-to-talk.** If VAD is too noisy with the full group.
+- **Latency optimization.** ✅ Sentence-by-sentence streaming TTS is in (ADR 017): the DM starts
+  speaking before the whole answer is finished.
+- **Wake word.** If VAD is too noisy with the full group. (Push-to-talk is in, ADR 011.)
 - **Per-NPC voices.** Multiple Piper voices or voice cloning for character flavor.
 - **Automatic character progression.** XP, advances, injury tables from the JSON state.
 - **Long-term vector memory.** ✅ Delivered early as campaign memory (ADR 054, 2026-07-17):

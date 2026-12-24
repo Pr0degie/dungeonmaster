@@ -414,7 +414,7 @@ Und: G9 und G10 bleiben offen, bis die zweite Sitzung gelaufen ist. Nicht vorher
 | Symptom | Ursache | Zeile / Griff |
 |---|---|---|
 | DM antwortet als Text, sagt nichts | Bot A nicht im Channel | `bridge /speak refused: HTTP 409` |
-| DM antwortet gar nicht | Ollama weg oder Modell fehlt | `Ollama not reachable at …` |
+| Statt einer Antwort steht im Chat „(Der Spielleiter schweigt — Fehler …)“ | Ollama weg oder Modell fehlt | `Ollama not reachable at …`; die Spielerzeilen bleiben für den nächsten Zug liegen (D159) |
 | Kein 🧪-Panel | Sidecar fehlt oder `DM_DEBUG_OVERLAY=0` | die 🧪-Boot-Zeile fehlt |
 | Keine Szenenkarte | falscher `DM_ADVENTURE`-Wert | `no adventure.json under …` |
 | `!rules` sagt „Kein RAG-Store" | rag.db nicht kopiert | `no RAG store under data/vectordb/` |

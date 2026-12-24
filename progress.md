@@ -20,7 +20,7 @@ is on-demand._
   `DiceCog._prepare_throw`. „Last session“.
 - **Suite:** `uv run dm-check --full` grün am 23.12. auf `0f39308` (PC, 1675 Tests, 4 xfail, `dm-eval` ohne
   Abweichung), damit ist die erste Audit-Runde geprüft. Die zweite: `uv run dm-check` grün (1714 Tests, nach D163 1718, 4 xfail),
-  die volle Stufe läuft im Hook beim Push. Seit D158: `uv run dm-check` = ruff + Suite,
+  die volle Stufe grün am 24.12. auf `c738be2`. Seit D158: `uv run dm-check` = ruff + Suite,
   `--full` (+ `dm-eval`) nur auf Zuruf; der Hook läuft beim Push und überspringt bei passendem vollem Stempel.
 - **Live-unverifiziert:** Audit 23.12.: Einmal-Knöpfe (B-03), Satzende beim Knopf-Loslassen (B-04), Fehlerzeile bei
   totem LLM (B-05, auch mit `DM_STREAMING=0`), 120-s-Grenze (B-06), abgelehnter `!join` (B-07, B-14), `!quest` (T-08). D157 (`rag=` in der `[latency]`-Zeile ansehen, vor allem beim ersten Zug nach einer
@@ -30,7 +30,7 @@ is on-demand._
   Nemo — nie gespielt), D137, `DMBrain`-Befunde Nr. 1–4/9/12, D134. Die Zerlegungen von `state.py`,
   `orchestrator.py` und `dicecog.py` (Prüfung im Plan, „Live-unverified after each round“).
 - **Next concrete step:** Bot neu starten (der Stand von 16:00 am 27.11. kennt weder D151–D155 noch die drei
-  Zerlegungen), dann **ein** Lauf, der alles zusammen prüft: F11, W4, W7, W8, die offenen Punkte und die
+  Zerlegungen, D157 und das Audit vom 23.12.), dann **ein** Lauf, der alles zusammen prüft: F11, W4, W7, W8, die offenen Punkte und die
   Zerlegungen; danach die Pause-Probe (D139). Die Handgriffe dafür stehen als eine Checkliste im
   [Beipackzettel](docs/phase-11-abend.md), „Nächster Lauf“. Abschnitt „Next concrete step“.
 - **Open live gates:** **eins** — das Live-Gate von Phase 11. Die 17 alten sind seit 2026-10-06
@@ -140,7 +140,8 @@ Textvergleich D146/D147)“; Ergebnis des Abends im Beipackzettel [phase-11-aben
 ## Next concrete step
 
 **Bot neu starten, dann ein Lauf, der alles vom 27.11. zusammen prüft.** Der laufende Bot (Start 27.11., 16:00)
-kennt weder D151–D155 noch die drei Zerlegungen. Abzuarbeiten ist die Checkliste im Beipackzettel
+kennt weder D151–D155 noch die drei Zerlegungen, D157 und das Audit vom 23.12. (D159–D163). Die Live-Punkte aus D157
+und dem Audit fehlen in der Checkliste, sie stehen oben unter „Live-unverifiziert“. Abzuarbeiten ist die Checkliste im Beipackzettel
 [phase-11-abend.md](docs/phase-11-abend.md), „Nächster Lauf“: 15 Handgriffe in Spielreihenfolge. Sie deckt
 F11, W7, W8 und W4 (D151–D155), die offenen F2, F4, F6, F7, F9, F10, W2, W3, W6 und je Zerlegung die Stellen,
 die ihr Code berührt (`state.py`: Laden und Buchen; `orchestrator.py`: Zug, `!redo`, Opening, `!wrap`, `!rules`;
@@ -318,11 +319,11 @@ Legend: ⬜ open · 🔄 in progress · ✅ done (with proof)
       animated `rich` box in the terminal, status embed in Discord. _Live test pending Tobi._
 - [ ] GUI for the bot (session/turn/dice/sheets)
 - [ ] LLM finetuning (LoRA on session logs)
-- [ ] Streaming TTS (latency)
-- [ ] Wake word / push-to-talk
+- [x] Streaming TTS (latency) — ADR 017
+- [ ] Wake word (push-to-talk is in: ADR 011)
 - [ ] Per-NPC voices
 - [ ] Automatic character progression
-- [ ] Long-term vector memory
+- [x] Long-term vector memory — ADR 054, live gate G10 open
 - [ ] Golden-Rules-Konformitäts-Check — ein Skill, der einen Diff gegen die Golden Rules und
       `docs/conventions.md` prüft (`/code-review` sucht Bugs, nicht Regelbruch). Geparkt seit D78.
 
@@ -383,8 +384,7 @@ _Gesichtet am 2026-11-15: aus 62 Einträgen wurden 18. Die Einordnung je Eintrag
   Batch-Pfad (`DM_STREAMING=0`, `nahtlos`): ein verworfener Konsistenz- oder Intro-Retry lässt seine Marker stehen,
   ein leerer Echo-Retry wird als leerer Zug gespeichert (Nr. 5–7, drei xfails), und auf Claude gibt es dort keine
   Sprechgrenze unter ~1244 Tokens. Ollama: ein gekappter Zug schreibt keine ✂-Zeile (Nr. 15, bewusst weggelassen),
-  der Recap wird bei `num_predict` 400 gekappt. Ollama und `fallback`: ein gestreamter Zug, der vor dem ersten Delta
-  scheitert, steht mit leerer Antwort in der History.
+  der Recap wird bei `num_predict` 400 gekappt.
 - **Randfälle der Pause (Review D139)** — erst wieder ansehen, wenn die Pause-Probe (Durchgang 3) etwas zeigt: ein
   Zug in der Pause fragt die RAG ab, bevor der Client ablehnt; die Rückkehr bei eingefrorenem Spiel (Esc) bekommt
   keinen eigenen Zug; „Zug vorgemerkt“ ist ein Sitzungs-Flag statt eines Rückgabewerts; Würfelergebnisse und
